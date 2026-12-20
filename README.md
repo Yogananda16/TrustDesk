@@ -139,6 +139,14 @@ python -m backend.auth.issue_token --staff-id 2 --role data_steward
 
 This prints a token and the permissions that role has. Send it as `Authorization: Bearer <token>` and check it at http://localhost:8000/auth/whoami. Who may do what is in [roles and access](docs/architecture/roles.md).
 
+**See what one role can read:**
+
+```powershell
+python scripts\try_as_role.py --role student_caller --staff-id 9 --show gifts
+```
+
+Nothing comes back, because a student caller has no gift permission, and Postgres applies that rule itself. [Trying the permission rules by hand](docs/manual-testing.md) walks through every role this way and names the automated test behind each step.
+
 **Lint and test:**
 
 ```powershell
@@ -147,6 +155,8 @@ ruff format --check .
 pytest
 ```
 
+`pytest` on its own skips the tests that need a database. Set `TRUSTDESK_TEST_DATABASE_URL` to a throwaway database to run them all; CI always does, and fails rather than skips if it is missing.
+
 ## 9. Repository Structure
 
 ```
@@ -154,6 +164,7 @@ src/backend/   FastAPI service: api, agents, rag, tools_mcp, llm_gateway, auth, 
 src/frontend/  staff chat and approval screens (planned)
 data/          synthetic data: generators, policies, golden question set
 evals/         quality, safety, and cost checks
+scripts/       small command line helpers for local work
 tests/         unit, integration, security
 deployment/    aws, monitoring
 docker/        Dockerfile and Compose files

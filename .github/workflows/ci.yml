@@ -45,6 +45,9 @@ jobs:
           --health-timeout 3s
           --health-retries 10
     env:
+      # Without this the security and migration tests would skip, so tests/conftest.py
+      # stops the run instead of skipping them when CI is set and this is missing.
+      # (Actions sets CI=true for every run.)
       TRUSTDESK_TEST_DATABASE_URL: postgresql://trustdesk:ci-only-password@localhost:5432/trustdesk_test
     steps:
       - uses: actions/checkout@v4

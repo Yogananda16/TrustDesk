@@ -26,6 +26,14 @@ NEEDS_DATABASE = ("tests/integration", "tests/security")
 def pytest_collection_modifyitems(config, items):
     if TEST_URL:
         return
+    if os.environ.get("CI"):
+        # On my laptop a missing database URL means "run the fast tests". In CI it
+        # would mean the security and migration tests quietly did not run, which is
+        # worse than a red build, so stop instead of skipping.
+        raise pytest.UsageError(
+            "TRUSTDESK_TEST_DATABASE_URL is not set, so the tests in "
+            f"{' and '.join(NEEDS_DATABASE)} would be skipped. CI must run them."
+        )
     skip = pytest.mark.skip(reason="TRUSTDESK_TEST_DATABASE_URL is not set")
     for item in items:
         if any(part in item.nodeid for part in NEEDS_DATABASE):
