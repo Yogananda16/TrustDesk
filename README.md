@@ -45,6 +45,8 @@ TrustDesk is planned as a set of small, testable layers:
 
 Claude is the default model, with a lower-cost model option for cost comparison.
 
+More detail (all marked as planned until built): [architecture overview](docs/architecture/overview.md), [roles and access](docs/architecture/roles.md), and [deployment plan](docs/architecture/deployment.md).
+
 Each important choice is written up in [`docs/decisions/`](docs/decisions/), and each thing that breaks along the way is written up in [`docs/breaks/`](docs/breaks/).
 
 ## 4. Build Phases and Status
@@ -90,6 +92,24 @@ This project demonstrates an approach, not a production system. It has not been 
 This project demonstrates how I approach bringing AI into a team that works with sensitive data:
 
 **Understand the users → Protect the data → Build small, testable pieces → Keep a human in the loop → Measure and explain the results**
+
+## 9. Repository Structure
+
+```
+src/
+  backend/        FastAPI service: api, agents, rag, tools_mcp, llm_gateway, auth, db, guardrails, core
+  frontend/       staff chat and approval screens
+data/             synthetic data: generators, policies, golden (100-question set)
+evals/            quality, safety, and cost checks
+tests/            unit, integration, security
+deployment/       aws, monitoring
+docker/           Dockerfiles and Compose files
+docs/             architecture, decisions, breaks, diagrams
+scripts/          helper scripts for local work
+.github/workflows CI
+```
+
+Each folder has a short README saying what goes in it.
 
 ---
 
