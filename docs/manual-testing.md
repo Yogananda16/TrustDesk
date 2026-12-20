@@ -256,3 +256,34 @@ anything.
 
 > Tests: `tests/unit/test_llm_gateway.py`, and the decision in
 > [0012-model-wrapper.md](decisions/0012-model-wrapper.md).
+
+## Policy chunks and the tier filter (Phase 3)
+
+Load the six policy documents into the database as searchable chunks. This
+needs the setup from the top of this page (`alembic upgrade head` now creates
+the `policy_chunks` table too).
+
+```powershell
+cd src\backend\db; alembic upgrade head; cd ..\..\..
+python -m backend.rag.ingest
+```
+
+You should see `Loaded 29 chunks into policy_chunks.` To look at them as stored, in `psql`:
+
+```powershell
+docker compose --env-file .env -f docker/compose.yml exec db psql -U trustdesk -d trustdesk -c "SELECT chunk_key, tier, heading, left(content, 50) FROM policy_chunks ORDER BY id"
+```
+
+Now see what each role may read. This opens the same kind of limited
+transaction the backend uses:
+
+```powershell
+python scripts\try_as_role.py --role student_caller --staff-id 9 --show policy_chunks
+python scripts\try_as_role.py --role admin --staff-id 1 --show policy_chunks
+```
+
+The student caller sees 9 `public` chunks; the admin sees all 29, adding
+the `staff` and `hr_only` ones. Postgres decides this, not Python.
+
+> Tests: `tests/integration/test_policy_chunks.py` and
+> [0013-chunks-and-local-embeddings.md](decisions/0013-chunks-and-local-embeddings.md).

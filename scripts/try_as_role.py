@@ -28,6 +28,7 @@ READS = {
     "gifts": "Gift records",
     "events": "Events",
     "staff": "Staff accounts",
+    "policy_chunks": "Policy document chunks",
 }
 
 QUERIES = {
@@ -38,6 +39,9 @@ QUERIES = {
     "gifts": "SELECT id, alumni_id, amount_cents, gift_date FROM gifts ORDER BY id LIMIT :limit",
     "events": "SELECT id, name, event_type, event_date FROM events ORDER BY id LIMIT :limit",
     "staff": "SELECT id, full_name, role FROM staff_users ORDER BY id LIMIT :limit",
+    "policy_chunks": (
+        "SELECT chunk_key, tier, heading FROM policy_chunks ORDER BY id LIMIT :limit"
+    ),
 }
 
 COUNTS = {
@@ -46,6 +50,7 @@ COUNTS = {
     "gifts": "SELECT count(*) FROM gifts",
     "events": "SELECT count(*) FROM events",
     "staff": "SELECT count(*) FROM staff_users",
+    "policy_chunks": "SELECT count(*) FROM policy_chunks",
 }
 
 
