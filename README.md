@@ -69,6 +69,7 @@ Each decision note covers the problem, the options, the choice, the cost, and th
 - [0009](docs/decisions/0009-roles-and-signed-tokens.md): Deny-by-default roles and signed tokens (admins cannot read gifts; nothing may write)
 - [0010](docs/decisions/0010-row-level-security-and-masking.md): The same rules enforced again inside Postgres, with column masking
 - [0011](docs/decisions/0011-read-only-tools-and-audit-log.md): Fixed read-only tools instead of free-form SQL, with every call written to an audit log
+- [0012](docs/decisions/0012-model-wrapper.md): One wrapper for every model call, with retries, a hard spend cap, and a fake model for tests
 
 ## 6. Development Approach
 

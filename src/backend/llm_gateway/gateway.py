@@ -1,0 +1,128 @@
+"""The gateway: timeout, retry with backoff, spend cap, and a log line per call."""
+
+import logging
+import random
+import time
+from collections.abc import Callable, Sequence
+
+from backend.core.config import Settings
+
+from .budget import RunBudget
+from .pricing import cost_usd
+from .providers import (
+    AnthropicProvider,
+    FakeProvider,
+    GroqProvider,
+    PermanentError,
+    Provider,
+    TransientError,
+)
+from .types import LLMResponse, Message
+
+log = logging.getLogger("trustdesk.llm")
+
+
+class LLMError(Exception):
+    """The call failed for good (after retries, or because retrying cannot help)."""
+
+
+class Gateway:
+    def __init__(
+        self,
+        provider: Provider,
+        *,
+        timeout_s: float = 30.0,
+        max_retries: int = 3,
+        backoff_base_s: float = 0.5,
+        sleep: Callable[[float], None] = time.sleep,
+    ):
+        self.provider = provider
+        self.timeout_s = timeout_s
+        self.max_retries = max_retries
+        self.backoff_base_s = backoff_base_s
+        self._sleep = sleep
+
+    def complete(
+        self,
+        system: str,
+        messages: Sequence[Message],
+        *,
+        budget: RunBudget,
+        max_tokens: int = 1024,
+    ) -> LLMResponse:
+        budget.check(max_tokens)  # raises BudgetExceeded before anything is sent
+        started = time.monotonic()
+        attempts = 0
+        while True:
+            attempts += 1
+            try:
+                result = self.provider.complete(system, messages, max_tokens, self.timeout_s)
+                break
+            except PermanentError as exc:
+                self._log_failure(attempts, started, str(exc))
+                raise LLMError(f"{self.provider.name} refused the call: {exc}") from exc
+            except TransientError as exc:
+                if attempts > self.max_retries:
+                    self._log_failure(attempts, started, str(exc))
+                    raise LLMError(f"{self.provider.name} failed after {attempts} tries") from exc
+                # Exponential backoff with jitter: 0.5s, 1s, 2s ... each plus up to 25%.
+                delay = self.backoff_base_s * 2 ** (attempts - 1)
+                self._sleep(delay * (1 + random.random() * 0.25))
+
+        cost = cost_usd(self.provider.model, result.input_tokens, result.output_tokens)
+        budget.record(result.input_tokens + result.output_tokens, cost)
+        response = LLMResponse(
+            text=result.text,
+            provider=self.provider.name,
+            model=self.provider.model,
+            input_tokens=result.input_tokens,
+            output_tokens=result.output_tokens,
+            cost_usd=cost,
+            latency_s=time.monotonic() - started,
+            attempts=attempts,
+        )
+        # Counts and timing only. The prompt and the answer are never logged.
+        log.info(
+            "llm_call provider=%s model=%s in=%d out=%d cost_usd=%.6f latency_s=%.3f attempts=%d",
+            response.provider,
+            response.model,
+            response.input_tokens,
+            response.output_tokens,
+            response.cost_usd,
+            response.latency_s,
+            attempts,
+        )
+        return response
+
+    def _log_failure(self, attempts: int, started: float, reason: str) -> None:
+        log.warning(
+            "llm_call_failed provider=%s model=%s attempts=%d latency_s=%.3f reason=%s",
+            self.provider.name,
+            self.provider.model,
+            attempts,
+            time.monotonic() - started,
+            reason,
+        )
+
+
+def build_gateway(settings: Settings) -> tuple[Gateway, RunBudget]:
+    """Pick the provider from config. Returns a gateway and a fresh per-run budget."""
+    name = settings.llm_provider
+    if name == "fake":
+        provider: Provider = FakeProvider()
+    elif name == "anthropic":
+        key = settings.anthropic_api_key
+        if key is None:
+            raise LLMError("ANTHROPIC_API_KEY is not set")
+        provider = AnthropicProvider(key.get_secret_value(), settings.llm_model)
+    elif name == "groq":
+        key = settings.groq_api_key
+        if key is None:
+            raise LLMError("GROQ_API_KEY is not set")
+        provider = GroqProvider(key.get_secret_value(), settings.llm_model)
+    else:
+        raise LLMError(f"unknown TRUSTDESK_LLM_PROVIDER: {name!r}")
+    gateway = Gateway(
+        provider, timeout_s=settings.llm_timeout_s, max_retries=settings.llm_max_retries
+    )
+    return gateway, RunBudget(settings.llm_run_token_cap, settings.llm_run_usd_cap)
