@@ -95,7 +95,7 @@ This project demonstrates how I approach bringing AI into a team that works with
 
 ## 9. Run It Locally
 
-Works today: the backend starts and answers `GET /health`. Nothing else is built yet.
+Works today: the backend starts and answers `GET /health`, and it can run in Docker next to Postgres. Nothing else is built yet.
 
 You need Python 3.12 or newer. These commands are for Windows PowerShell, run from the repo folder (for example `D:\TrustDesk`).
 
@@ -110,6 +110,19 @@ uvicorn backend.main:app --reload
 Open http://localhost:8000/health and you should see `{"status":"ok"}`. Interactive API docs are at http://localhost:8000/docs.
 
 If PowerShell blocks the activate script, run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once and try again.
+
+### Run with Docker (backend + Postgres with pgvector)
+
+You need Docker Desktop running. Run these from the repo folder:
+
+```powershell
+copy .env.example .env
+docker compose --env-file .env -f docker/compose.yml up --build
+```
+
+The first run downloads images and takes a few minutes. When it is up, http://localhost:8000/health should return `{"status":"ok"}`. Postgres is available only on your own computer at `localhost:5432`, with the user, password, and database name from your `.env`. There are no tables yet.
+
+Stop it with `Ctrl+C`, then run `docker compose --env-file .env -f docker/compose.yml down`. Add `-v` to also delete the database volume.
 
 Run the checks:
 
