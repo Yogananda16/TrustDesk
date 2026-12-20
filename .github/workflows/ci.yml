@@ -3,6 +3,8 @@ name: CI
 # Runs on pull requests and on pushes to main. Changes that only touch
 # Markdown or docs/ skip it, because there is nothing to lint, test, or build.
 on:
+  # Lets me start a run by hand from the Actions tab (Run workflow button).
+  workflow_dispatch:
   pull_request:
     paths-ignore:
       - "**.md"
