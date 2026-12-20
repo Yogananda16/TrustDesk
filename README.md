@@ -68,6 +68,7 @@ Each decision note covers the problem, the options, the choice, the cost, and th
 - [0008](docs/decisions/0008-golden-question-set.md): 100-question golden set, computed from the data and checked with SQL
 - [0009](docs/decisions/0009-roles-and-signed-tokens.md): Deny-by-default roles and signed tokens (admins cannot read gifts; nothing may write)
 - [0010](docs/decisions/0010-row-level-security-and-masking.md): The same rules enforced again inside Postgres, with column masking
+- [0011](docs/decisions/0011-read-only-tools-and-audit-log.md): Fixed read-only tools instead of free-form SQL, with every call written to an audit log
 
 ## 6. Development Approach
 
@@ -146,6 +147,22 @@ python scripts\try_as_role.py --role student_caller --staff-id 9 --show gifts
 ```
 
 Nothing comes back, because a student caller has no gift permission, and Postgres applies that rule itself. [Trying the permission rules by hand](docs/manual-testing.md) walks through every role this way and names the automated test behind each step.
+
+**Call a tool over HTTP, the same way the assistant will:**
+
+```powershell
+curl -X POST http://localhost:8000/tools/find_alumni -H "Authorization: Bearer <token>" -H "Content-Type: application/json" -d "{\"limit\": 3}"
+```
+
+`GET /tools` lists what the signed-in role may call, and `GET /audit` (admin only) shows the trail every call leaves behind, allowed or refused. See [docs/manual-testing.md](docs/manual-testing.md).
+
+**Look inside the database:**
+
+```powershell
+docker compose --env-file .env -f docker/compose.yml exec db psql -U trustdesk -d trustdesk
+```
+
+[docs/inspect-database.md](docs/inspect-database.md) is a short tour: the tables, a duplicate pair side by side, who gives the most, and the masked view's definition.
 
 **Lint and test:**
 

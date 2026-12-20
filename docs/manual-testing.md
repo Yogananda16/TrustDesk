@@ -163,3 +163,69 @@ Invoke-Expression "$psql `"ALTER TABLE gifts ENABLE ROW LEVEL SECURITY;`""
 The middle command prints every gift in the database. That is what the policy is
 holding back, and it is the clearest way to see that the protection is real and
 not a comment in a file.
+
+## The same walkthrough over HTTP
+
+Everything above goes through `scripts\try_as_role.py`, which talks to Postgres
+directly. Once the backend is running, the same rules show up over HTTP, which
+is the path the assistant will actually use in a later phase.
+
+```powershell
+docker compose --env-file .env -f docker/compose.yml up -d
+$env:TRUSTDESK_JWT_SECRET = "a-long-local-only-secret-at-least-32-bytes"
+$student = python -m backend.auth.issue_token --staff-id 9 --role student_caller | Select-Object -First 1
+$officer = python -m backend.auth.issue_token --staff-id 4 --role gift_officer | Select-Object -First 1
+$admin   = python -m backend.auth.issue_token --staff-id 1 --role admin | Select-Object -First 1
+```
+
+**What tools a role may call:**
+
+```powershell
+curl http://localhost:8000/tools -H "Authorization: Bearer $student"
+```
+
+Three tools for a student caller: finding and reading alumni, and listing
+events. No gift tool is even offered, because `GET /tools` filters by
+permission before the call is attempted.
+
+**A student caller's search, contact fields masked:**
+
+```powershell
+curl -X POST http://localhost:8000/tools/find_alumni -H "Authorization: Bearer $student" -H "Content-Type: application/json" -d "{\"limit\": 1}"
+```
+
+`email`, `phone`, `city` and `state` come back `null`.
+
+**The same search, as a gift officer, for one of their own alumni:**
+
+```powershell
+curl -X POST http://localhost:8000/tools/find_alumni -H "Authorization: Bearer $officer" -H "Content-Type: application/json" -d "{\"limit\": 1}"
+```
+
+Real contact details this time, for a different (smaller) set of rows: the
+gift officer's own portfolio.
+
+**A student caller asking for gifts, over HTTP:**
+
+```powershell
+curl -X POST http://localhost:8000/tools/list_gifts -H "Authorization: Bearer $student" -H "Content-Type: application/json" -d "{\"alumni_id\": 1}"
+```
+
+A 403, with the role named in the message. The tool was never reached: the
+permission is checked before any argument is even looked at.
+
+**The audit trail of everything above, as the admin:**
+
+```powershell
+curl http://localhost:8000/audit?limit=10 -H "Authorization: Bearer $admin"
+```
+
+Every call shows up, allowed and denied, with who asked, the tool, the
+arguments, and how many rows came back, but never the rows themselves. Try the
+same request with `$officer` or `$student` instead of `$admin`: 403, because
+reading the log is an admin-only permission, enforced by Postgres as well as
+by the endpoint.
+
+> Tests: `tests/security/test_tool_access.py`, and the decision behind this
+> design in
+> [0011-read-only-tools-and-audit-log.md](decisions/0011-read-only-tools-and-audit-log.md).
