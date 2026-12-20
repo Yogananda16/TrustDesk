@@ -6,7 +6,7 @@
 
 **GitHub Repository:** https://github.com/Yogananda16/TrustDesk
 
-**Status:** Phase 0 – repository setup (in progress)
+**Status:** Phase 1 – synthetic data and database schema (in progress)
 
 ---
 
@@ -55,8 +55,8 @@ Each important choice is written up in [`docs/decisions/`](docs/decisions/), and
 
 | Phase | What gets built | Status |
 |---|---|---|
-| 0 | Repository setup: folders, FastAPI `/health`, Docker Compose with Postgres + pgvector, CI | 🔄 In progress |
-| 1 | Synthetic data generator + 100-question golden set | ⬜ Not started |
+| 0 | Repository setup: folders, FastAPI `/health`, Docker Compose with Postgres + pgvector, CI | ✅ Done |
+| 1 | Synthetic data generator + 100-question golden set | 🔄 In progress (schema done; data next) |
 | 2 | Roles, row-level security, and read-only MCP tools | ⬜ Not started |
 | 3 | Model wrapper + role-filtered RAG with source citations | ⬜ Not started |
 | 4 | LangGraph Ask agent | ⬜ Not started |
@@ -97,7 +97,7 @@ This project demonstrates how I approach bringing AI into a team that works with
 
 ## 9. Run It Locally
 
-Works today: the backend starts and answers `GET /health`, and it can run in Docker next to Postgres. Nothing else is built yet.
+Works today: the backend starts and answers `GET /health`, it can run in Docker next to Postgres, and the database tables can be created. Nothing else is built yet.
 
 You need Python 3.12 or newer. These commands are for Windows PowerShell, run from the repo folder (for example `D:\TrustDesk`).
 
@@ -125,6 +125,16 @@ docker compose --env-file .env -f docker/compose.yml up --build
 The first run downloads images and takes a few minutes. When it is up, http://localhost:8000/health should return `{"status":"ok"}`. Postgres is available only on your own computer at `localhost:5432`, with the user, password, and database name from your `.env`. There are no tables yet.
 
 Stop it with `Ctrl+C`, then run `docker compose --env-file .env -f docker/compose.yml down`. Add `-v` to also delete the database volume.
+
+### Create the database tables
+
+With the Docker stack running, in a second PowerShell window (and the virtual environment active):
+
+```powershell
+alembic -c src/backend/db/alembic.ini upgrade head
+```
+
+This reads `TRUSTDESK_DATABASE_URL` from your `.env` and creates five tables: `staff_users`, `alumni`, `gifts`, `events`, and `event_attendance`. They are empty until the data generator lands. To check, run `docker compose --env-file .env -f docker/compose.yml exec db psql -U trustdesk -d trustdesk -c "\dt"`. To undo, run `alembic -c src/backend/db/alembic.ini downgrade base`.
 
 Run the checks:
 
