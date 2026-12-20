@@ -4,6 +4,7 @@ from alembic import context
 from sqlalchemy import create_engine, pool
 
 from backend.core.config import get_settings
+from backend.db.url import to_sqlalchemy_url
 
 
 def database_url() -> str:
@@ -12,11 +13,7 @@ def database_url() -> str:
         raise RuntimeError(
             "Set TRUSTDESK_DATABASE_URL (see .env.example) before running migrations."
         )
-    # Use the psycopg 3 driver, whichever scheme the URL was written with.
-    for prefix in ("postgresql://", "postgres://"):
-        if url.startswith(prefix):
-            return "postgresql+psycopg://" + url[len(prefix) :]
-    return url
+    return to_sqlalchemy_url(url)
 
 
 def run_migrations() -> None:

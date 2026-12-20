@@ -1,47 +1,24 @@
-"""Runs the real migrations against a real Postgres.
-
-Skipped unless TRUSTDESK_TEST_DATABASE_URL points at a throwaway database.
-Never point it at data you care about: the test drops every table it creates.
-"""
-
-import os
-from pathlib import Path
+"""Runs the real migrations against a real Postgres (see conftest.py for setup)."""
 
 import pytest
 from alembic import command
-from alembic.config import Config
 from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.exc import IntegrityError
 
-TEST_URL = os.environ.get("TRUSTDESK_TEST_DATABASE_URL")
-ALEMBIC_INI = Path(__file__).parents[2] / "src" / "backend" / "db" / "alembic.ini"
+from backend.db.url import to_sqlalchemy_url
+from tests.integration.conftest import TEST_URL
+
 TABLES = {"staff_users", "alumni", "gifts", "events", "event_attendance"}
 
-pytestmark = pytest.mark.skipif(not TEST_URL, reason="TRUSTDESK_TEST_DATABASE_URL is not set")
 
+def test_upgrade_creates_tables_and_downgrade_removes_them(alembic_config):
+    engine = create_engine(to_sqlalchemy_url(TEST_URL))
 
-@pytest.fixture
-def migrated(monkeypatch):
-    monkeypatch.setenv("TRUSTDESK_DATABASE_URL", TEST_URL)
-    config = Config(str(ALEMBIC_INI))
-    command.downgrade(config, "base")
-    command.upgrade(config, "head")
-    engine = create_engine(TEST_URL.replace("postgresql://", "postgresql+psycopg://", 1))
-    yield engine
-    command.downgrade(config, "base")
-    engine.dispose()
-
-
-def test_upgrade_creates_tables_and_downgrade_removes_them(monkeypatch):
-    monkeypatch.setenv("TRUSTDESK_DATABASE_URL", TEST_URL)
-    config = Config(str(ALEMBIC_INI))
-    engine = create_engine(TEST_URL.replace("postgresql://", "postgresql+psycopg://", 1))
-
-    command.downgrade(config, "base")
-    command.upgrade(config, "head")
+    command.downgrade(alembic_config, "base")
+    command.upgrade(alembic_config, "head")
     assert TABLES <= set(inspect(engine).get_table_names())
 
-    command.downgrade(config, "base")
+    command.downgrade(alembic_config, "base")
     assert not TABLES & set(inspect(engine).get_table_names())
     engine.dispose()
 
