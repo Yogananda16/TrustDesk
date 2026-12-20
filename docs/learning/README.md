@@ -6,6 +6,7 @@ Short notes on the tools used in TrustDesk, written as I build. Each note has th
 - [CI/CD and linting](ci-cd-and-lint.md)
 - [SQLAlchemy, Alembic, and psycopg](sqlalchemy-alembic-psycopg.md)
 - [Roles, permissions, and signed tokens](roles-and-tokens.md)
+- [Row-level security and column masking](row-level-security.md)
 - [Glossary](glossary.md)
 
 New notes are added in the same pull request as the feature they explain.

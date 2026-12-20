@@ -18,7 +18,7 @@ Two choices worth noting:
 
 1. **Signed tokens** say who the caller is and what role they hold. See [`src/backend/auth/`](../../src/backend/auth/README.md).
 2. **The permission table** decides each request in the API. Not signed in is `401`; signed in but not allowed is `403`.
-3. **Row-level security in Postgres** applies the same rules inside the database, so a bug in the API, or a query the AI writes itself, still cannot return rows a role may not see. *(Next PR in Phase 2.)*
+3. **Row-level security in Postgres** applies the same rules inside the database, so a bug in the API, or a query the AI writes itself, still cannot return rows a role may not see. Reads go through `as_principal()`, which drops to a read-only database role and names the caller for that transaction only. Contact details are blanked out by the `alumni_masked` view for roles that may not read them. See [decision 0010](../decisions/0010-row-level-security-and-masking.md).
 4. **Retrieval filters by role** before any document text reaches the model (Phase 3).
 
 Document tiers (`public`, `staff`, `hr_only`) live with the documents in [`data/policies/`](../../data/policies/README.md). A test checks that those tiers and this permission table agree.
