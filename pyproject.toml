@@ -20,7 +20,7 @@ dev = [
     "pytest>=8.0",
     "httpx>=0.27",
     "ruff>=0.6",
-    "faker>=30",
+    "faker==40.83.0",
 ]
 
 [build-system]
@@ -38,6 +38,10 @@ src = ["src", "tests", "."]
 [tool.ruff.lint]
 # E/F = basic errors, I = import order, B = common bugs, UP = modern Python syntax
 select = ["E", "F", "I", "B", "UP"]
+
+[tool.ruff.lint.per-file-ignores]
+# Question and answer text is easier to read on one line than wrapped.
+"data/golden/build.py" = ["E501"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

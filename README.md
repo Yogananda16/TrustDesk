@@ -4,7 +4,7 @@
 
 **GitHub Repository:** https://github.com/Yogananda16/TrustDesk
 
-**Status:** Phase 1 – synthetic data (schema, generator, and policy documents done; golden question set next)
+**Status:** Phase 1 complete (schema, synthetic data, policy documents, 100-question golden set). Phase 2 (roles and security) is next.
 
 ---
 
@@ -44,7 +44,7 @@ More detail, marked as planned until built: [architecture](docs/architecture/ove
 | Phase | What gets built | Status |
 |---|---|---|
 | 0 | Repo setup: FastAPI `/health`, Docker Compose with Postgres + pgvector, CI | ✅ Done |
-| 1 | Database schema, synthetic data generator, 100-question golden set | 🔄 In progress (schema, generator, policies done; golden set next) |
+| 1 | Database schema, synthetic data, policy documents, 100-question golden set | ✅ Done |
 | 2 | Roles, row-level security, read-only MCP tools | ⬜ Not started |
 | 3 | Model wrapper + role-filtered RAG with citations | ⬜ Not started |
 | 4 | LangGraph Ask agent | ⬜ Not started |
@@ -65,6 +65,7 @@ Each decision note covers the problem, the options, the choice, the cost, and th
 - [0005](docs/decisions/0005-database-schema-and-migrations.md): Schema and Alembic migrations (rules enforced in the database)
 - [0006](docs/decisions/0006-synthetic-data-generator.md): Seeded synthetic data with planted duplicates and a separate answer key
 - [0007](docs/decisions/0007-policy-documents-and-tiers.md): Policy documents from real public sources, split into access tiers
+- [0008](docs/decisions/0008-golden-question-set.md): 100-question golden set, computed from the data and checked with SQL
 
 ## 6. Development Approach
 

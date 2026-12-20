@@ -11,6 +11,3 @@
 - A named volume keeps the database data between restarts.
 
 **A surprise:** the compose file lives in `docker/`, so Compose does not find the `.env` in the repo root on its own. Passing `--env-file .env` fixes it. Also, `init.sql` runs only the first time the volume is created.
-
-**Interview question:** *Why run the container as a non-root user?*
-If the app is ever compromised, the attacker is not an admin inside the container, which limits the damage.
