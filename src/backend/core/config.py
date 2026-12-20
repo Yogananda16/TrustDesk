@@ -20,6 +20,9 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     # Postgres connection string. Needed for migrations; the API does not use it yet.
     database_url: str | None = None
+    # Secret used to sign access tokens (HS256). No default: a signing key must
+    # never come from a file that is committed to the repository.
+    jwt_secret: str | None = None
 
 
 def get_settings() -> Settings:
