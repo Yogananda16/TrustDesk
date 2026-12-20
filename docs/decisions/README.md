@@ -1,0 +1,3 @@
+# docs/decisions/
+
+One short note per important decision (problem, options, choice, cost, risks), numbered 0001, 0002, ...
