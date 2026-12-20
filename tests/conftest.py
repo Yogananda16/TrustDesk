@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 from alembic import command
 from alembic.config import Config
+from sqlalchemy import text
 
 from backend.auth.permissions import Role
 from backend.auth.tokens import Principal
@@ -88,3 +89,36 @@ def connect(loaded):
         return as_principal(engine, Principal(staff_id=staff_id, role=Role(role)))
 
     return _connect
+
+
+@pytest.fixture
+def engine(loaded):
+    """The database engine itself, for tests that call the tool runner."""
+    return loaded[0]
+
+
+@pytest.fixture
+def clean_audit(loaded):
+    """Empty the audit log before a test, as the owner (the owner bypasses RLS)."""
+    db = loaded[0]
+    with db.begin() as connection:
+        connection.execute(text("DELETE FROM audit_log"))
+    return db
+
+
+@pytest.fixture
+def audit_entries(loaded):
+    """audit_entries() reads the whole audit log as the owner, newest first."""
+    db = loaded[0]
+
+    def _read():
+        with db.connect() as connection:
+            result = connection.execute(
+                text(
+                    "SELECT id, staff_id, role, tool, arguments, outcome, row_count, detail "
+                    "FROM audit_log ORDER BY id DESC"
+                )
+            )
+            return [dict(row) for row in result.mappings()]
+
+    return _read
