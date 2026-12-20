@@ -4,7 +4,7 @@
 
 **GitHub Repository:** https://github.com/Yogananda16/TrustDesk
 
-**Status:** Phase 2 in progress – roles and permissions done; row-level security next.
+**Status:** Phase 2 in progress – roles, permissions, and database row-level security done; read-only tools next.
 
 ---
 
@@ -45,7 +45,7 @@ More detail, marked as planned until built: [architecture](docs/architecture/ove
 |---|---|---|
 | 0 | Repo setup: FastAPI `/health`, Docker Compose with Postgres + pgvector, CI | ✅ Done |
 | 1 | Database schema, synthetic data, policy documents, 100-question golden set | ✅ Done |
-| 2 | Roles, row-level security, read-only MCP tools | 🔄 In progress (roles and tokens done) |
+| 2 | Roles, row-level security, read-only MCP tools | 🔄 In progress (roles and row-level security done) |
 | 3 | Model wrapper + role-filtered RAG with citations | ⬜ Not started |
 | 4 | LangGraph Ask agent | ⬜ Not started |
 | 5 | Dedupe workflow with human approval | ⬜ Not started |
@@ -67,6 +67,7 @@ Each decision note covers the problem, the options, the choice, the cost, and th
 - [0007](docs/decisions/0007-policy-documents-and-tiers.md): Policy documents from real public sources, split into access tiers
 - [0008](docs/decisions/0008-golden-question-set.md): 100-question golden set, computed from the data and checked with SQL
 - [0009](docs/decisions/0009-roles-and-signed-tokens.md): Deny-by-default roles and signed tokens (admins cannot read gifts; nothing may write)
+- [0010](docs/decisions/0010-row-level-security-and-masking.md): The same rules enforced again inside Postgres, with column masking
 
 ## 6. Development Approach
 
