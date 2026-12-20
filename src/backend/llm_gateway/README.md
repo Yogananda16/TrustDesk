@@ -1,3 +1,13 @@
 # src/backend/llm_gateway/
 
-One wrapper for all model calls (Claude by default, a lower-cost model for comparison): retries, timeouts, cost logging, tracing (Phase 3).
+The one place every model call goes through. Nothing else in the codebase talks
+to a model provider directly.
+
+- `gateway.py`: timeout, retry with backoff, spend cap, one log line per call.
+- `providers.py`: Claude, Groq, and a fake model for tests.
+- `budget.py`: a hard token and dollar cap for one run.
+- `pricing.py`: price table used for the cap and the cost log.
+
+Keys come only from environment variables (`ANTHROPIC_API_KEY`, `GROQ_API_KEY`).
+Choose the provider with `TRUSTDESK_LLM_PROVIDER` (`fake`, `anthropic`, `groq`).
+Decision: `docs/decisions/0012-model-wrapper.md`.

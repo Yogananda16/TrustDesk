@@ -8,6 +8,7 @@ Short notes on the tools used in TrustDesk, written as I build. Each note has th
 - [Roles, permissions, and signed tokens](roles-and-tokens.md)
 - [Row-level security and column masking](row-level-security.md)
 - [Tool calling and an audit log](tool-calling-and-audit.md)
+- [Model gateway](model-gateway.md)
 - [Working with an AI coding tool: cost and context](cost-and-context.md)
 - [Glossary](glossary.md)
 

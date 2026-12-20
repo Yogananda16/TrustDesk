@@ -229,3 +229,30 @@ by the endpoint.
 > Tests: `tests/security/test_tool_access.py`, and the decision behind this
 > design in
 > [0011-read-only-tools-and-audit-log.md](decisions/0011-read-only-tools-and-audit-log.md).
+
+## The model gateway (Phase 3)
+
+The gateway defaults to a fake model, so this works with no key and no network.
+
+```powershell
+python -c "from backend.core.config import get_settings; from backend.llm_gateway import build_gateway, Message; g,b=build_gateway(get_settings()); r=g.complete('Be brief.',[Message('user','hello')],budget=b); print(r)"
+```
+
+You get an `LLMResponse` with `provider='fake'`, token counts, cost 0, and latency.
+
+To try a real model (a free Groq key works), set the key in the same window and
+choose the provider. The key is only read from the environment, never from a file
+in git:
+
+```powershell
+$env:GROQ_API_KEY = "paste-key-here"
+$env:TRUSTDESK_LLM_PROVIDER = "groq"
+$env:TRUSTDESK_LLM_MODEL = "llama-3.3-70b-versatile"
+```
+
+Run the same command again. To see the cap work, add
+`$env:TRUSTDESK_LLM_RUN_TOKEN_CAP = "10"` and run it: it refuses before sending
+anything.
+
+> Tests: `tests/unit/test_llm_gateway.py`, and the decision in
+> [0012-model-wrapper.md](decisions/0012-model-wrapper.md).
