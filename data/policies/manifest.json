@@ -1,0 +1,10 @@
+{
+  "documents": [
+    {"id": "pub-donor-gift-receipts", "tier": "public", "file": "public/donor-gift-receipts.md"},
+    {"id": "pub-directory-information", "tier": "public", "file": "public/directory-information-ferpa.md"},
+    {"id": "staff-email-appeals", "tier": "staff", "file": "staff/email-appeals-can-spam.md"},
+    {"id": "staff-phonathon-calls", "tier": "staff", "file": "staff/phonathon-calls-tsr.md"},
+    {"id": "hr-fmla-records", "tier": "hr_only", "file": "hr_only/fmla-records-confidentiality.md"},
+    {"id": "hr-personnel-retention", "tier": "hr_only", "file": "hr_only/personnel-records-retention.md"}
+  ]
+}

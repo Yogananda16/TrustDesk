@@ -4,7 +4,7 @@
 
 **GitHub Repository:** https://github.com/Yogananda16/TrustDesk
 
-**Status:** Phase 1 – synthetic data (database schema done; data generator next)
+**Status:** Phase 1 – synthetic data (schema, generator, and policy documents done; golden question set next)
 
 ---
 
@@ -44,7 +44,7 @@ More detail, marked as planned until built: [architecture](docs/architecture/ove
 | Phase | What gets built | Status |
 |---|---|---|
 | 0 | Repo setup: FastAPI `/health`, Docker Compose with Postgres + pgvector, CI | ✅ Done |
-| 1 | Database schema, synthetic data generator, 100-question golden set | 🔄 In progress (schema done) |
+| 1 | Database schema, synthetic data generator, 100-question golden set | 🔄 In progress (schema, generator, policies done; golden set next) |
 | 2 | Roles, row-level security, read-only MCP tools | ⬜ Not started |
 | 3 | Model wrapper + role-filtered RAG with citations | ⬜ Not started |
 | 4 | LangGraph Ask agent | ⬜ Not started |
@@ -63,6 +63,8 @@ Each decision note covers the problem, the options, the choice, the cost, and th
 - [0003](docs/decisions/0003-docker-compose-local-stack.md): Docker stack (non-root user, localhost-only ports, no committed passwords)
 - [0004](docs/decisions/0004-minimal-ci.md): Minimal CI (lint, tests, Docker build, caching)
 - [0005](docs/decisions/0005-database-schema-and-migrations.md): Schema and Alembic migrations (rules enforced in the database)
+- [0006](docs/decisions/0006-synthetic-data-generator.md): Seeded synthetic data with planted duplicates and a separate answer key
+- [0007](docs/decisions/0007-policy-documents-and-tiers.md): Policy documents from real public sources, split into access tiers
 
 ## 6. Development Approach
 
@@ -116,7 +118,15 @@ Postgres is reachable only from your own computer. Stop it with `Ctrl+C`, then `
 alembic -c src/backend/db/alembic.ini upgrade head
 ```
 
-This creates `staff_users`, `alumni`, `gifts`, `events`, and `event_attendance`. They are empty until the data generator lands. Undo with `alembic -c src/backend/db/alembic.ini downgrade base`.
+This creates `staff_users`, `alumni`, `gifts`, `events`, and `event_attendance`. Undo with `alembic -c src/backend/db/alembic.ini downgrade base`.
+
+**Generate and load the synthetic data** (tables created):
+
+```powershell
+python -m data.generators --load
+```
+
+This writes about 5,000 fake alumni with gifts and events, and loads them. The answer key for the planted duplicates is written to `data/generated/` and is never loaded into the database. Add `--replace` to start over. Details: [data/generators](data/generators/README.md).
 
 **Lint and test:**
 
