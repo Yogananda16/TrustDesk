@@ -287,3 +287,40 @@ the `staff` and `hr_only` ones. Postgres decides this, not Python.
 
 > Tests: `tests/integration/test_policy_chunks.py` and
 > [0013-chunks-and-local-embeddings.md](decisions/0013-chunks-and-local-embeddings.md).
+
+## Searching the documents as a role (Phase 3)
+
+After the ingest step above, ask the same question as two different roles. This
+shows what retrieval found and whether the assistant would answer or say "I
+don't know". It does not call a model.
+
+```powershell
+python scripts\ask_policies.py --role admin --staff-id 1 "How long must FMLA records be kept?"
+python scripts\ask_policies.py --role student_caller --staff-id 9 "How long must FMLA records be kept?"
+```
+
+The admin gets the FMLA document at the top and `Would answer: yes`. The
+student gets only public chunks, low coverage, and `Would answer: no`. Nothing
+from the HR document appears for the student, even though the question names it.
+
+Try a question the documents do not cover:
+
+```powershell
+python scripts\ask_policies.py --role data_steward --staff-id 2 "What is our policy on bequests and planned giving?"
+```
+
+Score the whole thing against the golden set (the same numbers CI checks):
+
+```powershell
+python -m backend.rag.scoring
+```
+
+Expect `forbidden_document_returned 0` and `leaks_over_all_questions_and_roles 0`,
+and a short list of the three questions it misses.
+
+To see a real cited answer, set a provider as in the gateway section and add
+`--answer`. Each citation names the chunk, and the full chunk text is returned
+with it.
+
+> Tests: `tests/security/test_rag_access.py` and
+> [0014-role-filtered-retrieval-and-abstaining.md](decisions/0014-role-filtered-retrieval-and-abstaining.md).
