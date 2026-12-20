@@ -28,6 +28,24 @@ jobs:
   lint-and-test:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # A throwaway Postgres for the migration test. It exists only for this run, so
+    # the password below protects nothing real.
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_USER: trustdesk
+          POSTGRES_PASSWORD: ci-only-password
+          POSTGRES_DB: trustdesk_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U trustdesk -d trustdesk_test"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      TRUSTDESK_TEST_DATABASE_URL: postgresql://trustdesk:ci-only-password@localhost:5432/trustdesk_test
     steps:
       - uses: actions/checkout@v4
 

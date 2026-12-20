@@ -18,6 +18,8 @@ class Settings(BaseSettings):
     app_name: str = "TrustDesk"
     environment: str = "local"
     log_level: str = "INFO"
+    # Postgres connection string. Needed for migrations; the API does not use it yet.
+    database_url: str | None = None
 
 
 def get_settings() -> Settings:
