@@ -1,14 +1,26 @@
 # Roles and Access
 
-> **Status: planned (Phase 2).** Role names and permissions below are a first draft and will change when they're built and tested.
+Access is **deny by default**: a role has only the permissions written down for it. The permission table lives in [`src/backend/auth/permissions.py`](../../src/backend/auth/permissions.py).
 
-Access is **deny by default**: a role sees nothing unless a rule allows it. Rules are enforced in the database (row-level security), not only in the app, and retrieval is filtered by role before any text reaches the model.
+| Role | Alumni rows | May read | May not read | May change data? |
+|---|---|---|---|---|
+| `student_caller` | all | names, class years, school, contact status; events; public documents | gift amounts, contact details, staff and HR documents | No |
+| `gift_officer` | assigned to them only | contact details, gifts, events, public and staff documents | other officers' alumni, HR documents | No. May propose a merge. |
+| `data_steward` | all | contact details, gifts, events, public and staff documents | HR documents | No. May propose and approve merges. |
+| `admin` | all | all document tiers including HR, staff management, the audit log | **gift amounts** | No. Manages accounts only. |
 
-| Role (draft) | Can see | Cannot see | Can change data? |
-|---|---|---|---|
-| Student caller | Name, class year, contact preferences | Gift amounts, notes | No |
-| Gift officer | Their assigned alumni, gift history | Other officers' portfolios | No |
-| Data steward | All records, data-quality issues | – | Approves or rejects dedupe merges |
-| Admin | Users, roles, audit log | – | Manages roles only |
+Two choices worth noting:
 
-Security tests in `tests/security/` will try to break these rules on purpose.
+- **Admins cannot see giving.** Running the system does not require knowing how much people gave. The admin role stands in for HR in this fictional office.
+- **Nobody writes alumni data.** There is no write permission at all. A duplicate can only be *proposed* for merging, and a person approves it (Phase 5).
+
+## How it is enforced
+
+1. **Signed tokens** say who the caller is and what role they hold. See [`src/backend/auth/`](../../src/backend/auth/README.md).
+2. **The permission table** decides each request in the API. Not signed in is `401`; signed in but not allowed is `403`.
+3. **Row-level security in Postgres** applies the same rules inside the database, so a bug in the API, or a query the AI writes itself, still cannot return rows a role may not see. *(Next PR in Phase 2.)*
+4. **Retrieval filters by role** before any document text reaches the model (Phase 3).
+
+Document tiers (`public`, `staff`, `hr_only`) live with the documents in [`data/policies/`](../../data/policies/README.md). A test checks that those tiers and this permission table agree.
+
+Security tests in `tests/security/` try to break these rules on purpose.
