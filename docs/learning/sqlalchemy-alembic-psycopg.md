@@ -11,6 +11,3 @@
 - `CHECK` constraints and foreign keys make the database itself reject bad data.
 
 **A surprise:** the migration test drops every table it creates, so it only runs when `TRUSTDESK_TEST_DATABASE_URL` is set. Never point it at a database that matters.
-
-**Interview question:** *Why use migrations instead of one `schema.sql` file?*
-Migrations keep a history and can change a database that already holds data. A single file can only build a new one from scratch.
