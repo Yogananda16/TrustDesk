@@ -93,7 +93,33 @@ This project demonstrates how I approach bringing AI into a team that works with
 
 **Understand the users → Protect the data → Build small, testable pieces → Keep a human in the loop → Measure and explain the results**
 
-## 9. Repository Structure
+## 9. Run It Locally
+
+Works today: the backend starts and answers `GET /health`. Nothing else is built yet.
+
+You need Python 3.12 or newer. These commands are for Windows PowerShell, run from the repo folder (for example `D:\TrustDesk`).
+
+```powershell
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -e ".[dev]"
+copy .env.example .env
+uvicorn backend.main:app --reload
+```
+
+Open http://localhost:8000/health and you should see `{"status":"ok"}`. Interactive API docs are at http://localhost:8000/docs.
+
+If PowerShell blocks the activate script, run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once and try again.
+
+Run the checks:
+
+```powershell
+ruff check .
+ruff format --check .
+pytest
+```
+
+## 10. Repository Structure
 
 ```
 src/
