@@ -1,5 +1,7 @@
 # TrustDesk – Secure AI Assistant for Alumni and Advancement Teams
 
+[![CI](https://github.com/Yogananda16/TrustDesk/actions/workflows/ci.yml/badge.svg)](https://github.com/Yogananda16/TrustDesk/actions/workflows/ci.yml)
+
 **Technologies (planned):** Python, FastAPI, PostgreSQL + pgvector, LangGraph, MCP, Claude, Langfuse, Docker Compose, GitHub Actions, AWS
 
 **GitHub Repository:** https://github.com/Yogananda16/TrustDesk
