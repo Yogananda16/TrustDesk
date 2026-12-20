@@ -45,7 +45,7 @@ More detail, marked as planned until built: [architecture](docs/architecture/ove
 |---|---|---|
 | 0 | Repo setup: FastAPI `/health`, Docker Compose with Postgres + pgvector, CI | ✅ Done |
 | 1 | Database schema, synthetic data, policy documents, 100-question golden set | ✅ Done |
-| 2 | Roles, row-level security, read-only MCP tools | 🔄 In progress (roles and row-level security done) |
+| 2 | Roles, row-level security, read-only MCP tools | ✅ Done |
 | 3 | Model wrapper + role-filtered RAG with citations | ⬜ Not started |
 | 4 | LangGraph Ask agent | ⬜ Not started |
 | 5 | Dedupe workflow with human approval | ⬜ Not started |
