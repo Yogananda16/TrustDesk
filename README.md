@@ -71,6 +71,7 @@ Each decision note covers the problem, the options, the choice, the cost, and th
 - [0011](docs/decisions/0011-read-only-tools-and-audit-log.md): Fixed read-only tools instead of free-form SQL, with every call written to an audit log
 - [0012](docs/decisions/0012-model-wrapper.md): One wrapper for every model call, with retries, a hard spend cap, and a fake model for tests
 - [0013](docs/decisions/0013-chunks-and-local-embeddings.md): Policy documents cut into citable chunks, free local embeddings, and the role filter enforced inside Postgres
+- [0014](docs/decisions/0014-role-filtered-retrieval-and-abstaining.md): Role-filtered hybrid search, citations that must point at a shown chunk, and an abstain rule scored on the golden set
 
 ## 6. Development Approach
 

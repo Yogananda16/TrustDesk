@@ -10,6 +10,7 @@ Short notes on the tools used in TrustDesk, written as I build. Each note has th
 - [Tool calling and an audit log](tool-calling-and-audit.md)
 - [Model gateway](model-gateway.md)
 - [Chunks and embeddings](embeddings-and-chunks.md)
+- [Retrieval, citations, and saying "I don't know"](retrieval-and-abstaining.md)
 - [Working with an AI coding tool: cost and context](cost-and-context.md)
 - [Glossary](glossary.md)
 
