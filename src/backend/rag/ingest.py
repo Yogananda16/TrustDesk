@@ -16,7 +16,7 @@ from backend.db.session import create_db_engine
 from data.policies.loader import load_policies
 
 from .chunking import Chunk, chunk_document
-from .embeddings import Embedder, HashingEmbedder, to_pgvector
+from .embeddings import Embedder, default_embedder, to_pgvector
 
 INSERT = text(
     """
@@ -36,7 +36,7 @@ def build_chunks() -> list[Chunk]:
 
 def ingest(engine: Engine, embedder: Embedder | None = None) -> int:
     """Replace the table's contents with freshly chunked and embedded documents."""
-    embedder = embedder or HashingEmbedder()
+    embedder = embedder or default_embedder()
     chunks = build_chunks()
     rows = [
         {

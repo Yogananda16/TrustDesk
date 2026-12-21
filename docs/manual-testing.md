@@ -268,6 +268,10 @@ cd src\backend\db; alembic upgrade head; cd ..\..\..
 python -m backend.rag.ingest
 ```
 
+The first run downloads the embedding model (under 150 MB). If it fails with a
+401 from Hugging Face, an expired login on your machine is being sent; run
+`$env:HF_HUB_DISABLE_IMPLICIT_TOKEN = "1"` and try again.
+
 You should see `Loaded 29 chunks into policy_chunks.` To look at them as stored, in `psql`:
 
 ```powershell
@@ -316,7 +320,7 @@ python -m backend.rag.scoring
 ```
 
 Expect `forbidden_document_returned 0` and `leaks_over_all_questions_and_roles 0`,
-and a short list of the three questions it misses.
+and no list of missed questions.
 
 To see a real cited answer, set a provider as in the gateway section and add
 `--answer`. Each citation names the chunk, and the full chunk text is returned

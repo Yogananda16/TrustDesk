@@ -25,7 +25,7 @@ The design is planned as small, testable layers. Only the first two are built so
 1. **API:** FastAPI backend.
 2. **Database:** PostgreSQL with pgvector. Row-level security enforces roles in the database itself (Phase 2).
 3. **Tools:** read-only MCP tools the assistant can call (Phase 2).
-4. **Retrieval (RAG):** search over policy documents, filtered by the user's role inside the database before anything is ranked, with source citations or "I don't know" (Phase 3). It uses free local embeddings and merges vector and keyword search. Full design, tests, scores, and limits: [docs/rag.md](docs/rag.md).
+4. **Retrieval (RAG):** search over policy documents, filtered by the user's role inside the database before anything is ranked, with source citations or "I don't know" (Phase 3). It uses a free local embedding model and merges vector and keyword search. Full design, tests, scores, and limits: [docs/rag.md](docs/rag.md).
 5. **Ask agent:** a LangGraph agent that routes each question to the documents or to one read-only tool, and answers with citations (Phase 4). It has no way into the data except the tool runner.
 6. **Human approval:** a dedupe workflow that proposes record merges and waits for a person to approve (Phase 5).
 7. **Quality:** evals on a 100-question golden set, tracing, and a CI quality gate (Phase 6).
@@ -74,6 +74,7 @@ Each decision note covers the problem, the options, the choice, the cost, and th
 - [0014](docs/decisions/0014-role-filtered-retrieval-and-abstaining.md): Role-filtered hybrid search, citations that must point at a shown chunk, and an abstain rule scored on the golden set
 - [0015](docs/decisions/0015-ask-agent-graph.md): The Ask agent as a short, fixed graph: one tool call, only the caller's tools shown, every call through the audited tool runner
 - [0016](docs/decisions/0016-ask-endpoint.md): `POST /ask` returns the answer and its evidence, not the agent's internals
+- [0017](docs/decisions/0017-bge-local-embedder.md): A small local embedding model replaces word hashing, with old and new scores compared
 
 ## 6. Development Approach
 

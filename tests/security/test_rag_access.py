@@ -6,12 +6,12 @@ from backend.auth.permissions import Role
 from backend.auth.tokens import Principal
 from backend.llm_gateway import FakeProvider, Gateway, RunBudget
 from backend.rag.answer import IDK, answer_question
-from backend.rag.embeddings import HashingEmbedder
+from backend.rag.embeddings import default_embedder
 from backend.rag.ingest import ingest
 from backend.rag.retrieval import retrieve
 from backend.rag.scoring import score, summarize
 
-EMB = HashingEmbedder()
+EMB = default_embedder()
 FMLA = "How long must FMLA records be kept?"
 
 
@@ -98,5 +98,5 @@ def test_golden_set_scores_do_not_regress(engine):
     assert s["forbidden_document_returned"] == 0
     assert s["abstained"] == s["must_abstain_questions"] == 7
     assert s["source_document_found"] == s["answerable_questions"] == 25
-    assert s["required_phrases_retrieved"] >= 22
-    assert s["answered_not_abstained"] >= 23
+    assert s["required_phrases_retrieved"] == 25
+    assert s["answered_not_abstained"] == 25

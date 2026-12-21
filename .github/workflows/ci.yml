@@ -58,6 +58,12 @@ jobs:
           cache: pip
           cache-dependency-path: pyproject.toml
 
+      # The embedding model is downloaded on the first run and reused after that.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/fastembed
+          key: fastembed-bge-small-en-v1.5
+
       - name: Install
         run: pip install -e ".[dev]"
 

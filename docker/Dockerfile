@@ -16,6 +16,11 @@ COPY src ./src
 RUN pip install .
 
 USER trustdesk
+
+# Download the embedding model at build time, so the running container needs no network for it.
+ENV FASTEMBED_CACHE_PATH=/home/trustdesk/models
+RUN python -c "from backend.rag.embeddings import default_embedder; default_embedder()"
+
 EXPOSE 8000
 
 CMD ["uvicorn", "backend.main:app", "--host", "0.0.0.0", "--port", "8000"]
