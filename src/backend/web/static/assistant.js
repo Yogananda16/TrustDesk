@@ -95,7 +95,9 @@ function build(s) {
     if (body.status === "no_answer") {
       return bubble("bot", el("strong", {}, "No answer found"), el("p", {}, "I couldn't find that in the documents and records you can see."));
     }
-    return bubble("bot", BREAK);
+    // An error answer already carries a plain, safe reason from the server (busy,
+    // daily allowance used, model settings need checking); show that one.
+    return bubble("bot", body.answer || BREAK);
   }
 
   async function ask(question) {
@@ -108,7 +110,7 @@ function build(s) {
     const r = await api("/ask", { method: "POST", body: { question } });
     send.disabled = false;
     waiting.remove();
-    if (!r.ok) { bubble("bot", BREAK); return; }
+    if (!r.ok) { bubble("bot", (typeof r.body?.detail === "string" && r.body.detail) || BREAK); return; }
     tick("ask");
     reply(r.body);
   }

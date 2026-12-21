@@ -99,7 +99,9 @@ def test_masked_contact_details_stay_masked_in_what_the_model_is_shown(engine, c
     assert answer.status == "answered"
     rows = json.loads(writer_prompt(provider).split(":\n", 1)[1].split("\n\nQuestion:")[0])
     assert len(rows) == 3
-    assert all(row["email"] is None and row["phone"] is None for row in rows)
+    # Masked fields are left out of the prompt entirely, not sent as nulls.
+    assert all("email" not in row and "phone" not in row for row in rows)
+    assert all(row["last_name"] for row in rows)
 
 
 def test_every_agent_tool_call_is_in_the_audit_log_under_the_caller(

@@ -37,14 +37,25 @@ class ModelBusy(LLMError):
     """
 
 
+class ModelOutOfAllowance(ModelBusy):
+    """The provider's request allowance for the day (or a long window) is used up.
+
+    Seen as a 429 whose remaining-requests header is 0, or whose Retry-After is
+    longer than a minute. Waiting a moment will not help, so the reply says so.
+    """
+
+
 class ModelSetupError(LLMError):
     """The provider refused the model name or the key. A server setting must change."""
 
 
-# Longest the gateway will wait on a provider's Retry-After before giving up on
-# this question. A person is waiting on the page; a minute-long wait is worse
-# than "try again in a moment".
-MAX_RETRY_AFTER_S = 10.0
+# Longest the gateway will wait on one Retry-After, and in total for one call,
+# before giving up on this question. A person is waiting on the page. Groq's
+# per-minute token allowance usually clears within these limits.
+MAX_RETRY_AFTER_S = 20.0
+MAX_TOTAL_WAIT_S = 30.0
+# A Retry-After longer than this is not a per-minute limit.
+LONG_WAIT_S = 60.0
 
 
 class Gateway:
@@ -74,6 +85,7 @@ class Gateway:
         budget.check(max_tokens)  # raises BudgetExceeded before anything is sent
         started = time.monotonic()
         attempts = 0
+        waited = 0.0
         while True:
             attempts += 1
             try:
@@ -86,17 +98,23 @@ class Gateway:
                 self._log_failure(attempts, started, str(exc))
                 raise LLMError(f"{self.provider.name} refused the call: {exc}") from exc
             except TransientError as exc:
-                hint = exc.retry_after_s if isinstance(exc, RateLimited) else None
-                too_long = hint is not None and hint > MAX_RETRY_AFTER_S
-                if attempts > self.max_retries or too_long:
+                limited = isinstance(exc, RateLimited)
+                hint = exc.retry_after_s if limited else None
+                if limited and (exc.daily_allowance_used or (hint or 0) > LONG_WAIT_S):
                     self._log_failure(attempts, started, str(exc))
-                    if isinstance(exc, RateLimited):
-                        raise ModelBusy(f"{self.provider.name} is rate-limiting") from exc
-                    raise LLMError(f"{self.provider.name} failed after {attempts} tries") from exc
+                    raise ModelOutOfAllowance(f"{self.provider.name}: allowance used up") from exc
                 # Exponential backoff with jitter: 0.5s, 1s, 2s ... each plus up to 25%,
                 # or the provider's own Retry-After when that is longer.
                 delay = self.backoff_base_s * 2 ** (attempts - 1) * (1 + random.random() * 0.25)
-                self._sleep(max(delay, hint or 0.0))
+                delay = max(delay, hint or 0.0)
+                too_long = delay > MAX_RETRY_AFTER_S or waited + delay > MAX_TOTAL_WAIT_S
+                if attempts > self.max_retries or too_long:
+                    self._log_failure(attempts, started, str(exc))
+                    if limited:
+                        raise ModelBusy(f"{self.provider.name} is rate-limiting") from exc
+                    raise LLMError(f"{self.provider.name} failed after {attempts} tries") from exc
+                waited += delay
+                self._sleep(delay)
 
         cost = cost_usd(self.provider.model, result.input_tokens, result.output_tokens)
         budget.record(result.input_tokens + result.output_tokens, cost)

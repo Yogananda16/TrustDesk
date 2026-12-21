@@ -29,12 +29,48 @@ class SetupError(PermanentError):
     """
 
 
-class RateLimited(TransientError):
-    """HTTP 429. `retry_after_s` is the provider's own hint, when it sends one."""
+# Groq's (and OpenAI's) rate-limit headers. "requests" is the daily request
+# allowance on Groq's free plan; "tokens" is the per-minute token allowance.
+LIMIT_HEADERS = {
+    "x-ratelimit-remaining-requests": "requests_left",
+    "x-ratelimit-reset-requests": "requests_reset",
+    "x-ratelimit-remaining-tokens": "tokens_left",
+    "x-ratelimit-reset-tokens": "tokens_reset",
+}
+_SAFE_HEADER = re.compile(r"^[0-9a-z.]{1,20}$")
 
-    def __init__(self, retry_after_s: float | None = None):
-        super().__init__("HTTP 429")
+
+class RateLimited(TransientError):
+    """HTTP 429. `retry_after_s` is the provider's own hint, when it sends one.
+
+    `limits` holds the remaining-allowance headers, and the message carries them,
+    so a log line says which allowance ran out.
+    """
+
+    def __init__(
+        self, retry_after_s: float | None = None, code: str = "", limits: dict | None = None
+    ):
         self.retry_after_s = retry_after_s
+        self.code = code
+        self.limits = limits or {}
+        parts = ["HTTP 429", code, *(f"{k}={v}" for k, v in self.limits.items())]
+        if retry_after_s is not None:
+            parts.append(f"retry_after={retry_after_s:g}s")
+        super().__init__(" ".join(p for p in parts if p))
+
+    @property
+    def daily_allowance_used(self) -> bool:
+        """True when the request allowance (daily on Groq's free plan) is spent."""
+        return self.limits.get("requests_left") == "0"
+
+
+def _limits(response: httpx.Response) -> dict:
+    found = {}
+    for header, name in LIMIT_HEADERS.items():
+        value = response.headers.get(header, "").strip().lower()
+        if value and _SAFE_HEADER.match(value):
+            found[name] = value
+    return found
 
 
 def _retry_after(response: httpx.Response) -> float | None:
@@ -84,7 +120,7 @@ def _raise_for_status(response: httpx.Response) -> None:
     # The status and the provider's error code go in the error; never the body.
     reason = f"HTTP {code} {_error_code(response)}".strip()
     if code == 429:
-        raise RateLimited(_retry_after(response))
+        raise RateLimited(_retry_after(response), _error_code(response), _limits(response))
     if code >= 500:
         raise TransientError(reason)
     if code in (401, 403, 404):
@@ -182,7 +218,7 @@ class GroqProvider(OpenAIChatProvider):
     name = "groq"
     URL = "https://api.groq.com/openai/v1/chat/completions"
     REASONING_PREFIX = "openai/gpt-oss"
-    REASONING_HEADROOM = 512
+    REASONING_HEADROOM = 384
 
     def _extra(self, max_tokens: int) -> dict:
         if not self.model.startswith(self.REASONING_PREFIX):
