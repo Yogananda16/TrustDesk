@@ -1,9 +1,11 @@
 // The signed-in frame: sidebar, top bar, the page, and the assistant panel on every page.
+// "?v=2" on modules that existed before the redesign makes a browser holding the old
+// file fetch the new one.
 import { can, el, session, tour } from "/app/core.js";
 import { renderDashboard } from "/app/dashboard.js";
-import { renderAlumni, renderProfile } from "/app/alumni.js";
-import { renderDuplicates } from "/app/duplicates.js";
-import { renderAudit } from "/app/audit.js";
+import { renderAlumni, renderProfile } from "/app/alumni.js?v=2";
+import { renderDuplicates } from "/app/duplicates.js?v=2";
+import { renderAudit } from "/app/audit.js?v=2";
 import { mountAssistant } from "/app/assistant.js";
 
 const NAV = [

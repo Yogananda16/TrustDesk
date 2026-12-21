@@ -17,6 +17,20 @@ from backend.db.session import create_db_engine
 STATIC_DIR = Path(__file__).parent / "web" / "static"
 
 
+class PageFiles(StaticFiles):
+    """Static files that the browser must check again before reusing.
+
+    Without a Cache-Control header, browsers guess how long a file stays fresh and
+    can keep showing an old stylesheet next to new HTML after an upgrade. `no-cache`
+    still lets them reuse a file, but only after the server confirms it is unchanged.
+    """
+
+    def file_response(self, *args, **kwargs):
+        response = super().file_response(*args, **kwargs)
+        response.headers["Cache-Control"] = "no-cache"
+        return response
+
+
 def create_app(settings: Settings | None = None, engine: Engine | None = None) -> FastAPI:
     settings = settings or get_settings()
     app = FastAPI(title=settings.app_name, version="0.1.0")
@@ -34,7 +48,7 @@ def create_app(settings: Settings | None = None, engine: Engine | None = None) -
     app.include_router(office.router)
     app.include_router(dev_login.router)
     # The pages are plain files; every page calls the same API as any other client.
-    app.mount("/app", StaticFiles(directory=STATIC_DIR, html=True), name="web")
+    app.mount("/app", PageFiles(directory=STATIC_DIR, html=True), name="web")
     return app
 
 
