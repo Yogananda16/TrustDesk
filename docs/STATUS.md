@@ -19,11 +19,27 @@ Last updated: 2026-12-21. Update this after each task.
 - Phase 5, proposals table: `dedupe_proposals`, migration 0006, module
   `backend/dedupe/proposals.py` (decision 0019). After upgrading, run
   `alembic -c src/backend/db/alembic.ini upgrade head`.
+- Phase 5, review API: `/dedupe/proposals` list, detail, propose, decide
+  (decision 0020). Walkthrough in [manual-testing.md](manual-testing.md).
+
+## Waiting for review
+
+Two stacked pull requests, opened as drafts:
+
+1. **#24, proposals table** (decision 0019). Base `main`. Merge this first.
+2. **#25, review API** (decision 0020). Its base is #24's branch. After #24
+   merges, GitHub moves it to `main` if #24's branch is deleted; otherwise
+   click Edit next to #25's title and set the base to `main`. Merge it second.
+
+After merging, Fetch and Pull, then run
+`alembic -c src/backend/db/alembic.ini upgrade head` to add the proposals
+table. Try it with "Reviewing duplicates over HTTP" in
+[manual-testing.md](manual-testing.md).
 
 ## Next
 
-**Phase 5, duplicate cleanup with human approval**, remaining PRs: API, close
-out. Agreed:
+**Phase 5, duplicate cleanup with human approval**, remaining PR:
+close out. Agreed:
 
 - Approval only records the decision; nothing writes alumni data.
 - A steward cannot approve their own proposal.
@@ -39,7 +55,10 @@ out. Agreed:
 - Abstain thresholds were tuned on the golden set; no held-out set yet. The
   similarity floor has a thin margin (decision 0017).
 - Gateway model prices are estimates.
-- `/ask` has no rate limit; the spend cap is per question.
+- `/ask` and `/dedupe` have no rate limit; the spend cap is per question.
+- A proposal whose record changed must be rejected, and the one-per-pair rule
+  then blocks proposing it again (decision 0019). A "superseded" status would
+  fix this if it matters.
 - `docker/compose.yml` does not pass the token secret or model settings to the
   backend container, so signed-in requests fail there. Run `uvicorn` locally.
 

@@ -411,3 +411,53 @@ such as `"role": "admin"`, is 422: the role comes only from the token.
 
 > Tests: `tests/unit/test_ask_api.py`, `tests/security/test_ask_endpoint.py`, and
 > [0016-ask-endpoint.md](decisions/0016-ask-endpoint.md).
+
+## Reviewing duplicates over HTTP (Phase 5)
+
+Start `uvicorn` on port 8001 as in the `/ask` section (no model settings
+needed). Upgrade the database first so the proposals table exists:
+`alembic -c src/backend/db/alembic.ini upgrade head`.
+
+In a second window, with the same secret set, make one token per person:
+
+```powershell
+$officer  = python -m backend.auth.issue_token --staff-id 4 --role gift_officer | Select-Object -First 1
+$steward  = python -m backend.auth.issue_token --staff-id 2 --role data_steward | Select-Object -First 1
+$steward2 = python -m backend.auth.issue_token --staff-id 3 --role data_steward | Select-Object -First 1
+$api = "http://localhost:8001/dedupe/proposals"
+function As($t) { @{ Authorization = "Bearer $t" } }
+```
+
+Find a likely pair with `python -m backend.dedupe.measure --seed 42` or pick two
+ids. Then walk the review:
+
+```powershell
+# 1. A steward proposes a pair. The server scores it; the reply shows score and reasons.
+$p = Invoke-RestMethod -Method Post $api -Headers (As $steward) -ContentType "application/json" -Body '{"alumni_id_a": 1, "alumni_id_b": 2}'
+# 2. The queue, then the pair side by side.
+Invoke-RestMethod "$api`?status=pending" -Headers (As $steward2) | ConvertTo-Json -Depth 4
+Invoke-RestMethod "$api/$($p.id)" -Headers (As $steward2) | ConvertTo-Json -Depth 4
+# 3. The proposer tries to approve their own: 403.
+Invoke-RestMethod -Method Post "$api/$($p.id)/decision" -Headers (As $steward) -ContentType "application/json" -Body '{"decision": "approved"}'
+# 4. The other steward approves: 200. Trying again: 409.
+Invoke-RestMethod -Method Post "$api/$($p.id)/decision" -Headers (As $steward2) -ContentType "application/json" -Body '{"decision": "approved", "note": "same email"}'
+```
+
+What should happen:
+
+| Who | Does what | Answer |
+|---|---|---|
+| Gift officer 4 | proposes two of their own alumni | 201 |
+| Gift officer 4 | proposes a pair with another officer's record | 404, the same as a record that does not exist |
+| Gift officer 4 | decides anything | 403 |
+| Steward 2 | decides their own proposal | 403 |
+| Steward 3 | approves steward 2's proposal | 200; no alumni row changes |
+| Anyone | decides an already decided proposal | 409 |
+| Steward 3 | approves after a record was edited | 409; the detail shows `records_unchanged: false`; rejecting still works |
+| Student caller or admin | any of the four endpoints | 403 |
+
+Each step is in the audit log: `GET /audit` as the admin, or the SQL in
+[inspect-database.md](inspect-database.md).
+
+> Tests: `tests/unit/test_dedupe_api.py`, `tests/security/test_dedupe_api_access.py`,
+> and [0020-duplicate-review-api.md](decisions/0020-duplicate-review-api.md).
