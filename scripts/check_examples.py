@@ -59,6 +59,12 @@ def plan(people: list[dict], quick: bool) -> list[tuple[dict, str, str]]:
     return cases
 
 
+OLD_SERVER = (
+    "Stopped: the app's replies have no 'kind' field, so it is running older code than this "
+    "script. Rebuild it: docker compose -f docker/compose.yml --env-file .env up -d --build"
+)
+
+
 def check(client, quick: bool = False, pause_s: float = 0.0, out=print) -> list[dict]:
     """Run the cases through `client` (an httpx.Client or a TestClient). Returns the rows."""
     people = client.get("/auth/dev-roles").raise_for_status().json()["people"]
@@ -77,6 +83,9 @@ def check(client, quick: bool = False, pause_s: float = 0.0, out=print) -> list[
             headers={"Authorization": f"Bearer {tokens[staff_id]}"},
         )
         body = response.json() if response.status_code == 200 else {}
+        if response.status_code == 200 and "kind" not in body:
+            out(OLD_SERVER)
+            break
         kind = body.get("kind") or f"HTTP {response.status_code}"
         ok = kind == "answered" if expected == "answers" else kind in REFUSED_KINDS
         source = ", ".join(
