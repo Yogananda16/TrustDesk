@@ -1,5 +1,5 @@
 // The page before sign-in. It has to explain the product on one screen without scrolling.
-import { PEOPLE, api, avatar, el, saveSession, session, tick } from "/app/core.js";
+import { PEOPLE, api, avatar, contactBlock, el, saveSession, session, tick } from "/app/core.js";
 
 export function renderLanding(root) {
   const notice = el("div");
@@ -52,5 +52,5 @@ export function renderLanding(root) {
         el("h2", {}, "Try it as one of four people"),
         el("p", {}, signedIn ? `You are signed in as ${signedIn.name}. Pick someone else to compare what they see.` : "Pick a person to open the office as them. You can switch at any time."),
         notice, chips)),
-    el("footer", {}, el("span", {}, "Built with Python, Postgres, Docker and an AI model"), el("span", {}, "Demo with made-up data"))));
+    el("footer", {}, el("div", {}, el("p", { class: "built-with" }, "Built with Python, Postgres, Docker and an AI model. Demo with made-up data."), contactBlock()))));
 }

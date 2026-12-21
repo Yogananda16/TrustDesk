@@ -1,7 +1,7 @@
 // The signed-in frame: sidebar, top bar, the page, and the assistant panel on every page.
 // "?v=2" on modules that existed before the redesign makes a browser holding the old
 // file fetch the new one.
-import { can, el, session, tour } from "/app/core.js";
+import { can, contactBlock, el, session, tour } from "/app/core.js";
 import { renderDashboard } from "/app/dashboard.js";
 import { renderAlumni, renderProfile } from "/app/alumni.js?v=2";
 import { renderDuplicates } from "/app/duplicates.js?v=2";
@@ -37,7 +37,7 @@ export function renderShell(root, hash) {
   const assistant = mountAssistant();
   root.replaceChildren(el("div", { class: "shell" },
     el("aside", { class: "side" }, el("a", { class: "brand", href: "#/dashboard" }, "TrustDesk"), nav,
-      el("p", { class: "note" }, "Every lookup is written to an audit log.")),
+      el("p", { class: "note" }, "Every lookup is written to an audit log."), contactBlock()),
     el("div", { class: "top" },
       el("div", { class: "who" }, el("strong", {}, `Signed in as ${s.name}, ${s.title}`)),
       el("a", { href: "#/" }, "Switch person")),

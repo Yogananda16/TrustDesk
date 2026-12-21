@@ -52,3 +52,9 @@ def test_pages_tell_the_browser_to_check_for_a_newer_copy():
     # Otherwise a browser can pair new HTML with a stylesheet from an older version.
     for path in ("/app/", "/app/app.css", "/app/main.js"):
         assert client.get(path).headers["cache-control"] == "no-cache", path
+
+
+def test_contact_links_open_safely_in_a_new_tab():
+    text = (Path(STATIC_DIR) / "core.js").read_text()
+    assert 'target: "_blank", rel: "noopener noreferrer"' in text
+    assert "https://github.com/Yogananda16/TrustDesk" in text
