@@ -12,8 +12,8 @@ from backend.db.url import to_sqlalchemy_url
 from data.generators.generate import Dataset
 
 # Parents before children, so foreign keys are satisfied.
-LOAD_ORDER = ["staff_users", "alumni", "events", "gifts", "event_attendance"]
-TABLES_WITH_ID = ["staff_users", "alumni", "events", "gifts"]
+LOAD_ORDER = ["staff_users", "alumni", "events", "gifts", "event_attendance", "pledges"]
+TABLES_WITH_ID = ["staff_users", "alumni", "events", "gifts", "pledges"]
 
 
 def write_files(dataset: Dataset, out_dir: Path) -> None:

@@ -122,9 +122,14 @@ C, Ask examples and an honest "no language model connected" message.
 - xAI Grok provider: `TRUSTDESK_LLM_PROVIDER=xai`, key in `XAI_API_KEY` (or
   `GROK_API_KEY`), decision 0023. Compose now passes model settings and keys.
 - Groq (the demo key): `TRUSTDESK_LLM_PROVIDER=groq`,
-  `TRUSTDESK_LLM_MODEL=llama-3.3-70b-versatile`, `GROQ_API_KEY`. A rate limit
-  now ends in "busy, try again in a moment" (decision 0024).
+  `TRUSTDESK_LLM_MODEL=openai/gpt-oss-20b`, `GROQ_API_KEY` (Llama models are
+  Enterprise-only on Groq now and answer 404). A rate limit ends in "busy, try
+  again in a moment"; a wrong model or key in "check the model settings"
+  (decision 0024).
 - Next on this branch: the front-end steps (one-screen Home, "My view" with
   masked fields, donor wording, Ask examples, Documents page). One PR at the end.
-- Donor fields not in the data yet: giving level, open pledges, per-channel
-  communication preferences, career, record source. Waiting for a decision.
+- Donor details (migration 0008, decision 0025): pledges, giving level (derived),
+  do-not-call / do-not-email (honoured by Ask and the profile), career, record
+  source. Read-only `/office/*` endpoints for the new pages, shapes in
+  [office-api.md](office-api.md). After pulling: `alembic ... upgrade head`, then
+  `python -m data.generators --load --replace` to fill the new fields.
