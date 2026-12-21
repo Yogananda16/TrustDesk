@@ -36,6 +36,7 @@ from data.generators.constants import (
     SCHOOLS,
     STAFF,
 )
+from data.generators.details import add_details
 
 EVENT_COUNT = 40
 DONOR_RATE = 0.35
@@ -51,6 +52,7 @@ class Dataset:
     gifts: list[dict] = field(default_factory=list)
     events: list[dict] = field(default_factory=list)
     event_attendance: list[dict] = field(default_factory=list)
+    pledges: list[dict] = field(default_factory=list)
     # Answer key. Kept out of the database on purpose.
     duplicate_truth: list[dict] = field(default_factory=list)
     lookalike_truth: list[dict] = field(default_factory=list)
@@ -148,7 +150,7 @@ def generate(
         key=lambda a: (a["event_id"], a["alumni_id"]),
     )
 
-    return Dataset(
+    dataset = Dataset(
         staff_users=staff,
         alumni=sorted(alumni, key=lambda a: a["id"]),
         gifts=gifts,
@@ -179,6 +181,9 @@ def generate(
             "lookalike_rate": lookalike_rate,
         },
     )
+    # Its own random stream, last, so everything above is unchanged by it.
+    dataset.pledges = add_details(dataset.alumni, gifts, dataset.duplicate_truth, seed)
+    return dataset
 
 
 # ---------------------------------------------------------------- staff and people

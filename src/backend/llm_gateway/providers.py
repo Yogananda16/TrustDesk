@@ -4,6 +4,7 @@ the fake, into a canned answer) and returns text plus token counts.
 Providers know nothing about retries, budgets, or logging; the gateway does that.
 """
 
+import re
 from collections.abc import Callable, Sequence
 from typing import Protocol
 
@@ -18,6 +19,14 @@ class TransientError(Exception):
 
 class PermanentError(Exception):
     """Not worth retrying: a bad key, a bad request, an unknown model."""
+
+
+class SetupError(PermanentError):
+    """The provider refused this server's setup: an unknown model or a bad key (401/403/404).
+
+    Retrying cannot help and the person asking cannot fix it; whoever runs the
+    server has to change a setting.
+    """
 
 
 class RateLimited(TransientError):
@@ -46,16 +55,41 @@ class Provider(Protocol):
     ) -> ProviderResult: ...
 
 
+_SAFE_CODE = re.compile(r"^[a-z0-9_.-]{1,40}$")
+
+
+def _error_code(response: httpx.Response) -> str:
+    """The provider's short error code, such as `model_not_found`, or "".
+
+    Only a code that looks like an identifier is kept. The error *message* is
+    never used: it can echo the prompt or the model name back.
+    """
+    try:
+        error = response.json().get("error", {})
+    except (ValueError, AttributeError):
+        return ""
+    if not isinstance(error, dict):
+        return ""
+    for key in ("code", "type"):
+        value = error.get(key)
+        if isinstance(value, str) and _SAFE_CODE.match(value):
+            return value
+    return ""
+
+
 def _raise_for_status(response: httpx.Response) -> None:
     code = response.status_code
     if code < 400:
         return
-    # Only the status code goes in the error, never the body: bodies can echo the prompt.
+    # The status and the provider's error code go in the error; never the body.
+    reason = f"HTTP {code} {_error_code(response)}".strip()
     if code == 429:
         raise RateLimited(_retry_after(response))
     if code >= 500:
-        raise TransientError(f"HTTP {code}")
-    raise PermanentError(f"HTTP {code}")
+        raise TransientError(reason)
+    if code in (401, 403, 404):
+        raise SetupError(reason)
+    raise PermanentError(reason)
 
 
 def _post(client: httpx.Client, url: str, headers: dict, body: dict, timeout_s: float) -> dict:
@@ -112,6 +146,10 @@ class OpenAIChatProvider:
         self._client = client or httpx.Client()
         self._url = url or self.URL
 
+    def _extra(self, max_tokens: int) -> dict:
+        """Provider-specific request fields. None by default."""
+        return {"max_tokens": max_tokens}
+
     def complete(self, system, messages, max_tokens, timeout_s) -> ProviderResult:
         data = _post(
             self._client,
@@ -119,7 +157,7 @@ class OpenAIChatProvider:
             {"Authorization": f"Bearer {self._key}"},
             {
                 "model": self.model,
-                "max_tokens": max_tokens,
+                **self._extra(max_tokens),
                 "messages": [{"role": "system", "content": system}]
                 + [{"role": m.role, "content": m.content} for m in messages],
             },
@@ -134,8 +172,26 @@ class OpenAIChatProvider:
 
 
 class GroqProvider(OpenAIChatProvider):
+    """Groq. Its free plan serves the gpt-oss models, which reason before answering.
+
+    For those, reasoning is kept short and out of the reply, and the token limit
+    gets headroom for it: the Ask router allows a 50-token answer, which
+    reasoning alone could use up, leaving an empty reply (decision 0024).
+    """
+
     name = "groq"
     URL = "https://api.groq.com/openai/v1/chat/completions"
+    REASONING_PREFIX = "openai/gpt-oss"
+    REASONING_HEADROOM = 512
+
+    def _extra(self, max_tokens: int) -> dict:
+        if not self.model.startswith(self.REASONING_PREFIX):
+            return {"max_tokens": max_tokens}
+        return {
+            "max_tokens": max_tokens + self.REASONING_HEADROOM,
+            "reasoning_effort": "low",
+            "include_reasoning": False,
+        }
 
 
 class XAIProvider(OpenAIChatProvider):

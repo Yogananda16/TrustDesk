@@ -124,9 +124,18 @@ C, Ask examples and an honest "no language model connected" message.
 - xAI Grok provider: `TRUSTDESK_LLM_PROVIDER=xai`, key in `XAI_API_KEY` (or
   `GROK_API_KEY`), decision 0023. Compose now passes model settings and keys.
 - Groq (the demo key): `TRUSTDESK_LLM_PROVIDER=groq`,
-  `TRUSTDESK_LLM_MODEL=llama-3.3-70b-versatile`, `GROQ_API_KEY`. A rate limit
-  now ends in "busy, try again in a moment" (decision 0024).
-- Next on this branch: the front-end steps (one-screen Home, "My view" with
-  masked fields, donor wording, Ask examples, Documents page). One PR at the end.
-- Donor fields not in the data yet: giving level, open pledges, per-channel
-  communication preferences, career, record source. Waiting for a decision.
+  `TRUSTDESK_LLM_MODEL=openai/gpt-oss-20b`, `GROQ_API_KEY` (Llama models are
+  Enterprise-only on Groq now and answer 404). A rate limit ends in "busy, try
+  again in a moment"; a wrong model or key in "check the model settings"
+  (decision 0024).
+- Front end rebuilt (decision 0026): one-screen landing page, sidebar shell,
+  dashboard with "Not permitted" tiles and a "Try these 4 things" list, alumni
+  list and profile tabs, Ask side panel with green/red examples and "Show me",
+  duplicate work queue, audit log. After loading data, run
+  `python scripts/seed_demo_duplicates.py` so the queue has work in it.
+  Not built: a Documents page (no endpoint yet). One PR at the end.
+- Donor details (migration 0008, decision 0025): pledges, giving level (derived),
+  do-not-call / do-not-email (honoured by Ask and the profile), career, record
+  source. Read-only `/office/*` endpoints for the new pages, shapes in
+  [office-api.md](office-api.md). After pulling: `alembic ... upgrade head`, then
+  `python -m data.generators --load --replace` to fill the new fields.

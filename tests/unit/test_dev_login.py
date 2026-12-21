@@ -56,28 +56,26 @@ def test_no_secret_is_503_not_a_token():
     assert response.status_code == status.HTTP_503_SERVICE_UNAVAILABLE
 
 
-def test_the_sign_in_page_is_served_and_needs_no_token():
+def test_the_app_is_one_page_served_without_a_token():
     response = client_for("local").get("/app/")
     assert response.status_code == status.HTTP_200_OK
-    assert "Get started" in response.text
+    assert 'src="/app/main.js"' in response.text
 
 
-def test_the_ask_page_is_served():
-    response = client_for("local").get("/app/ask.html")
-    assert response.status_code == status.HTTP_200_OK
-    assert 'id="question"' in response.text
-
-
-def test_the_alumni_page_is_served():
-    assert client_for("local").get("/app/alumni.html").status_code == status.HTTP_200_OK
-
-
-def test_the_duplicates_page_is_served():
-    assert client_for("local").get("/app/duplicates.html").status_code == status.HTTP_200_OK
-
-
-def test_the_audit_page_is_served():
-    assert client_for("local").get("/app/audit.html").status_code == status.HTTP_200_OK
+@pytest.mark.parametrize(
+    "script",
+    [
+        "landing.js",
+        "shell.js",
+        "dashboard.js",
+        "alumni.js",
+        "duplicates.js",
+        "audit.js",
+        "assistant.js",
+    ],
+)
+def test_each_page_script_is_served(script):
+    assert client_for("local").get(f"/app/{script}").status_code == status.HTTP_200_OK
 
 
 def test_the_director_signs_in_as_staff_13_and_the_admin_is_not_offered():

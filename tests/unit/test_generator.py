@@ -115,3 +115,21 @@ def test_gifts_are_split_across_duplicate_records():
 def test_too_small_a_dataset_is_rejected():
     with pytest.raises(ValueError):
         generate(alumni_count=5)
+
+
+def test_new_details_are_seeded_and_consistent():
+    """Career, preferences, record source and pledges (decision 0025)."""
+    first, again = generate(seed=3, alumni_count=300), generate(seed=3, alumni_count=300)
+    assert first.alumni == again.alumni and first.pledges == again.pledges
+    for person in first.alumni:
+        if person["status"] == "do_not_contact":
+            assert person["do_not_call"] and person["do_not_email"]
+        assert person["record_source"] and person["source_updated_on"]
+    donors = {g["alumni_id"] for g in first.gifts}
+    for pledge in first.pledges:
+        assert pledge["alumni_id"] in donors
+        assert 0 <= pledge["paid_cents"] <= pledge["amount_cents"]
+        assert pledge["due_by"] >= pledge["pledged_on"]
+        assert pledge["status"] in {"open", "fulfilled", "cancelled"}
+        if pledge["status"] == "fulfilled":
+            assert pledge["paid_cents"] == pledge["amount_cents"]

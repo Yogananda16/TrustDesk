@@ -8,13 +8,13 @@ import pytest
 from fastapi import status
 from fastapi.testclient import TestClient
 
-from backend.agents.ask import DECLINE, MODEL_BUSY, MODEL_DOWN, OVER_BUDGET
+from backend.agents.ask import DECLINE, MODEL_BUSY, MODEL_DOWN, MODEL_SETUP, OVER_BUDGET
 from backend.api.ask import MAX_QUESTION_CHARS, get_gateway
 from backend.auth.permissions import Role
 from backend.auth.tokens import issue_token
 from backend.core.config import Settings
 from backend.llm_gateway import FakeProvider, Gateway
-from backend.llm_gateway.providers import PermanentError, RateLimited
+from backend.llm_gateway.providers import PermanentError, RateLimited, SetupError
 from backend.main import create_app
 
 SECRET = "test-secret-not-used-anywhere-else"
@@ -79,6 +79,13 @@ def test_a_model_outage_is_an_answer_not_a_server_error():
     assert response.status_code == status.HTTP_200_OK
     assert response.json()["answer"] == MODEL_DOWN
     assert "secret detail" not in response.text
+
+
+def test_a_wrong_model_name_says_the_setting_needs_checking():
+    response = post(client_for(SetupError("HTTP 404 model_not_found")))
+    assert response.status_code == status.HTTP_200_OK
+    assert response.json()["answer"] == MODEL_SETUP
+    assert "404" not in response.text and "model_not_found" not in response.text
 
 
 def test_a_rate_limit_is_a_friendly_answer_not_a_server_error():

@@ -60,9 +60,16 @@ def _rows(connection: Connection, sql: str, params: Mapping[str, Any]) -> list[d
 
 # ----------------------------------------------------------------- alumni
 
+# Contact preferences are honoured here, for every reader of these tools (the Ask
+# assistant included): a flagged phone or email is never returned, and the flag
+# says why. `do_not_call` is NULL for roles that cannot read contact details, so
+# the CASE leaves their already-blank value blank. Decision 0025.
 ALUMNI_COLUMNS = """
     id, first_name, last_name, preferred_name, class_year, school, degree,
-    status, assigned_officer_id, email, phone, city, state
+    status, assigned_officer_id, employer, job_title,
+    CASE WHEN do_not_email THEN NULL ELSE email END AS email,
+    CASE WHEN do_not_call THEN NULL ELSE phone END AS phone,
+    do_not_email, do_not_call, city, state
 """
 
 

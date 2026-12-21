@@ -10,7 +10,7 @@ from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import Engine
 
-from backend.api import ask, dedupe, dev_login, health, tools, whoami
+from backend.api import ask, dedupe, dev_login, health, office, tools, whoami
 from backend.core.config import Settings, get_settings
 from backend.db.session import create_db_engine
 
@@ -31,6 +31,7 @@ def create_app(settings: Settings | None = None, engine: Engine | None = None) -
     app.include_router(tools.router)
     app.include_router(ask.router)
     app.include_router(dedupe.router)
+    app.include_router(office.router)
     app.include_router(dev_login.router)
     # The pages are plain files; every page calls the same API as any other client.
     app.mount("/app", StaticFiles(directory=STATIC_DIR, html=True), name="web")
