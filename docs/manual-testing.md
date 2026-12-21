@@ -477,3 +477,19 @@ Each page calls the endpoints described above, so the same rules apply:
 | Audit log | Admin opens it; anyone else | Entries, newest first; 403 for others |
 
 > Why it is built this way: [0021-web-pages-and-dev-sign-in.md](decisions/0021-web-pages-and-dev-sign-in.md).
+
+### Running the pages from Docker alone
+
+The pages are inside the backend image, and the compose file passes the signing
+secret and `TRUSTDESK_ENVIRONMENT` (default `local`) from `.env` to the backend.
+Set `TRUSTDESK_JWT_SECRET` in `.env` (it is in `.env.example`), then:
+
+```powershell
+docker compose -f docker\compose.yml --env-file .env up -d --build
+```
+
+Open http://localhost:8000/app/ and pick a person. Signing in needs no data.
+The alumni, duplicates and audit pages need the database migrated and loaded
+first, from your own terminal as in the sections above (`alembic ... upgrade head`,
+then `python -m data.generators --load`). Compose refuses to start without the
+secret, so a missing one is an error message, not a broken sign-in.
