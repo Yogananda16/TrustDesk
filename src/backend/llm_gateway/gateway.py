@@ -16,6 +16,7 @@ from .providers import (
     PermanentError,
     Provider,
     RateLimited,
+    SetupError,
     TransientError,
     XAIProvider,
 )
@@ -34,6 +35,10 @@ class ModelBusy(LLMError):
     Free tiers (Groq's in particular) cap requests and tokens per minute, so
     this is an expected answer, not an outage.
     """
+
+
+class ModelSetupError(LLMError):
+    """The provider refused the model name or the key. A server setting must change."""
 
 
 # Longest the gateway will wait on a provider's Retry-After before giving up on
@@ -74,6 +79,9 @@ class Gateway:
             try:
                 result = self.provider.complete(system, messages, max_tokens, self.timeout_s)
                 break
+            except SetupError as exc:
+                self._log_failure(attempts, started, str(exc))
+                raise ModelSetupError(f"{self.provider.name} refused the setup: {exc}") from exc
             except PermanentError as exc:
                 self._log_failure(attempts, started, str(exc))
                 raise LLMError(f"{self.provider.name} refused the call: {exc}") from exc

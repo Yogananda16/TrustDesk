@@ -16,6 +16,7 @@ from backend.llm_gateway import (
     LLMError,
     Message,
     ModelBusy,
+    ModelSetupError,
     RunBudget,
     build_gateway,
 )
@@ -25,6 +26,7 @@ from backend.llm_gateway.providers import (
     GroqProvider,
     PermanentError,
     RateLimited,
+    SetupError,
     TransientError,
     XAIProvider,
 )
@@ -161,7 +163,7 @@ def test_http_failures_map_to_retry_or_stop():
             status(code)
     with pytest.raises(Exception) as e:
         status(401)
-    assert type(e.value).__name__ == "PermanentError"
+    assert type(e.value).__name__ == "SetupError"  # a bad key: a setting, not an outage
 
 
 def test_timeout_is_treated_as_transient():
@@ -318,3 +320,88 @@ def test_a_long_retry_after_gives_up_at_once_instead_of_making_someone_wait():
 def test_model_busy_is_still_an_llm_error():
     """Callers that only know LLMError keep working."""
     assert issubclass(ModelBusy, LLMError)
+
+
+# --------------------------------------------------------------- wrong model or key (HTTP 404)
+
+NOT_FOUND_BODY = {
+    "error": {
+        "message": "The model `llama-3.3-70b-versatile` does not exist or you do not have access.",
+        "type": "invalid_request_error",
+        "code": "model_not_found",
+    }
+}
+
+
+def test_a_404_is_a_setup_error_with_the_providers_code_and_no_message():
+    provider = GroqProvider(
+        "gsk-secret",
+        "llama-3.3-70b-versatile",
+        _client(lambda r: httpx.Response(404, json=NOT_FOUND_BODY)),
+    )
+    with pytest.raises(SetupError) as caught:
+        provider.complete("s", HELLO, 5, 5)
+    assert str(caught.value) == "HTTP 404 model_not_found"
+
+
+def test_a_setup_error_is_not_retried_and_the_log_line_names_the_code(caplog):
+    calls = {"n": 0}
+
+    def handler(request):
+        calls["n"] += 1
+        return httpx.Response(404, json=NOT_FOUND_BODY)
+
+    gw, sleeps = make(GroqProvider("gsk-secret", "llama-3.3-70b-versatile", _client(handler)))
+    with caplog.at_level(logging.WARNING, logger="trustdesk.llm"):
+        with pytest.raises(ModelSetupError):
+            gw.complete("sys", HELLO, budget=RunBudget(10_000, 1.0), max_tokens=20)
+    assert calls["n"] == 1 and sleeps == []
+    assert "model_not_found" in caplog.text
+    assert "gsk-secret" not in caplog.text and "does not exist" not in caplog.text
+
+
+def test_an_odd_error_body_is_ignored_safely():
+    for body in (b"not json", b'{"error": "a string"}', b'{"error": {"code": "has spaces <x>"}}'):
+        provider = GroqProvider("k", "m", _client(lambda r, b=body: httpx.Response(404, content=b)))
+        with pytest.raises(SetupError) as caught:
+            provider.complete("s", HELLO, 5, 5)
+        assert str(caught.value) == "HTTP 404"
+
+
+def test_gpt_oss_on_groq_gets_short_hidden_reasoning_and_token_headroom():
+    seen = {}
+
+    def handler(request):
+        seen["body"] = request.read()
+        return httpx.Response(
+            200,
+            json={
+                "choices": [{"message": {"content": '{"route": "data"}'}}],
+                "usage": {"prompt_tokens": 30, "completion_tokens": 90},
+            },
+        )
+
+    out = GroqProvider("k", "openai/gpt-oss-20b", _client(handler)).complete("s", HELLO, 50, 5)
+    body = seen["body"].replace(b" ", b"")
+    assert b'"max_tokens":562' in body
+    assert b'"reasoning_effort":"low"' in body and b'"include_reasoning":false' in body
+    assert out.text == '{"route": "data"}'
+
+
+def test_other_groq_models_get_no_reasoning_fields():
+    seen = {}
+
+    def handler(request):
+        seen["body"] = request.read()
+        return httpx.Response(
+            200,
+            json={
+                "choices": [{"message": {"content": "x"}}],
+                "usage": {"prompt_tokens": 1, "completion_tokens": 1},
+            },
+        )
+
+    GroqProvider("k", "qwen/qwen3.8-27b", _client(handler)).complete("s", HELLO, 50, 5)
+    assert b"reasoning" not in seen["body"] and b'"max_tokens":50' in seen["body"].replace(
+        b" ", b""
+    )

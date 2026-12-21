@@ -1,7 +1,7 @@
 """The one place every model call goes through. See README.md."""
 
 from .budget import BudgetExceeded, RunBudget
-from .gateway import Gateway, LLMError, ModelBusy, build_gateway
+from .gateway import Gateway, LLMError, ModelBusy, ModelSetupError, build_gateway
 from .providers import FakeProvider
 from .types import LLMResponse, Message
 
@@ -13,6 +13,7 @@ __all__ = [
     "LLMResponse",
     "Message",
     "ModelBusy",
+    "ModelSetupError",
     "RunBudget",
     "build_gateway",
 ]

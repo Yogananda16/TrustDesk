@@ -247,7 +247,7 @@ in git:
 ```powershell
 $env:GROQ_API_KEY = "paste-key-here"
 $env:TRUSTDESK_LLM_PROVIDER = "groq"
-$env:TRUSTDESK_LLM_MODEL = "llama-3.3-70b-versatile"
+$env:TRUSTDESK_LLM_MODEL = "openai/gpt-oss-20b"
 ```
 
 Run the same command again. To see the cap work, add
