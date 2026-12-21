@@ -7,7 +7,7 @@ build their own app with their own settings instead of sharing global state.
 from fastapi import FastAPI
 from sqlalchemy import Engine
 
-from backend.api import health, tools, whoami
+from backend.api import ask, health, tools, whoami
 from backend.core.config import Settings, get_settings
 from backend.db.session import create_db_engine
 
@@ -24,6 +24,7 @@ def create_app(settings: Settings | None = None, engine: Engine | None = None) -
     app.include_router(health.router)
     app.include_router(whoami.router)
     app.include_router(tools.router)
+    app.include_router(ask.router)
     return app
 
 
