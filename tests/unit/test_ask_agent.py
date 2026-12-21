@@ -14,6 +14,7 @@ from backend.agents import AskDeps, ask, build_graph
 from backend.agents.ask import (
     BAD_LOOKUP,
     DECLINE,
+    MODEL_ALLOWANCE,
     MODEL_BUSY,
     MODEL_DOWN,
     NO_ROWS,
@@ -21,7 +22,9 @@ from backend.agents.ask import (
     OVER_BUDGET,
     ROUTER_SYSTEM,
     TOOL_SYSTEM,
+    compact_rows,
     parse_json_object,
+    prompt_catalog,
 )
 from backend.auth.permissions import Role
 from backend.auth.tokens import Principal
@@ -210,3 +213,30 @@ def test_the_spend_cap_stops_the_run():
     # The router fits (50 tokens); the tool picker asks for 300 and is refused before sending.
     assert (answer.status, answer.text) == ("error", OVER_BUDGET)
     assert tools.calls == []
+
+
+def test_a_spent_daily_allowance_gets_its_own_reply():
+    from backend.llm_gateway.providers import RateLimited
+
+    answer, _ = run(
+        FakeProvider(script=[RateLimited(5.0, "rate_limit_exceeded", {"requests_left": "0"})])
+    )
+    assert (answer.status, answer.text, answer.reason) == (
+        "error",
+        MODEL_ALLOWANCE,
+        "allowance_used",
+    )
+
+
+def test_the_tool_list_shown_to_the_model_stays_small():
+    """About a third of the indented JSON schema it replaced (measured 3,903 -> 1,292 chars)."""
+    catalog = prompt_catalog(Role.DIRECTOR)
+    assert len(catalog) < 1_100
+    assert '"find_alumni"' in catalog and '"alumni_id":"integer"' in catalog
+
+
+def test_rows_for_the_writer_are_compact_and_skip_empty_fields():
+    assert (
+        compact_rows([{"id": 1, "email": None, "city": "New Haven"}])
+        == '[{"id":1,"city":"New Haven"}]'
+    )

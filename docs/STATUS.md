@@ -139,3 +139,11 @@ C, Ask examples and an honest "no language model connected" message.
   source. Read-only `/office/*` endpoints for the new pages, shapes in
   [office-api.md](office-api.md). After pulling: `alembic ... upgrade head`, then
   `python -m data.generators --load --replace` to fill the new fields.
+
+## Ask on Groq's free plan (branch claude/groq-ask-fix)
+
+The assistant panel now shows the server's own error reply. A spent daily
+allowance has its own reply; per-minute limits are waited out (up to 30 s).
+Requests are about a third smaller (decision 0024, "Update"). Known gap: "How
+many alumni are assigned to me?" can only list up to 50 rows; a count tool
+would answer it exactly.

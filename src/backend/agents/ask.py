@@ -40,6 +40,7 @@ from backend.llm_gateway import (
     LLMError,
     Message,
     ModelBusy,
+    ModelOutOfAllowance,
     ModelSetupError,
     RunBudget,
 )
@@ -69,6 +70,10 @@ MODEL_DOWN = "The assistant is unavailable right now. Please try again later."
 MODEL_SETUP = (
     "The assistant is not set up correctly: its model provider refused the model name "
     "or the key. Whoever runs this server needs to check the model settings."
+)
+MODEL_ALLOWANCE = (
+    "The assistant has used up its model allowance for now (the free plan's daily "
+    "limit). It will work again after the provider resets the limit, usually within a day."
 )
 MODEL_BUSY = (
     "The assistant is busy right now (the model provider's rate limit). "
@@ -160,6 +165,47 @@ class AskState(TypedDict, total=False):
     steps: Annotated[list[str], operator.add]
 
 
+def _argument_hint(spec: dict) -> str:
+    """One short type hint per argument, instead of the whole JSON schema."""
+    options = spec.get("anyOf", [spec])
+    kinds = [o.get("enum") and "|".join(map(str, o["enum"])) or o.get("type", "") for o in options]
+    hint = " or ".join(k for k in kinds if k and k != "null")
+    if any(o.get("type") == "null" for o in options):
+        hint += ", optional"
+    if "maximum" in spec or any("maximum" in o for o in options):
+        top = spec.get("maximum") or next(o["maximum"] for o in options if "maximum" in o)
+        hint += f", at most {top}"
+    return hint
+
+
+def prompt_catalog(role) -> str:
+    """The role's tools as compact JSON for the tool picker.
+
+    The full JSON schema with indentation was about 1,000 tokens per question;
+    this is a third of that, which matters on a free plan's per-minute token
+    allowance. The arguments are still checked against the full schema when
+    the tool runs, so nothing is loosened by showing less.
+    """
+    tools = [
+        {
+            "name": t["name"],
+            "summary": t["summary"],
+            "arguments": {
+                name: _argument_hint(spec)
+                for name, spec in t["arguments"].get("properties", {}).items()
+            },
+        }
+        for t in tool_catalog(role)
+    ]
+    return json.dumps(tools, separators=(",", ":"))
+
+
+def compact_rows(rows: list[dict]) -> str:
+    """Tool rows for the writer: compact JSON, empty fields left out."""
+    trimmed = [{k: v for k, v in row.items() if v is not None} for row in rows]
+    return json.dumps(trimmed, default=str, separators=(",", ":"))
+
+
 def parse_json_object(text: str) -> dict[str, Any] | None:
     """The first {...} in a model reply, or None. Models often wrap JSON in prose."""
     match = _JSON_OBJECT.search(text)
@@ -206,8 +252,8 @@ def build_graph(deps: AskDeps):
         return {**_done(state, "refused", DECLINE, "out_of_scope"), "steps": ["decline"]}
 
     def choose_tool(state: AskState) -> dict:
-        catalog = json.dumps(tool_catalog(state["principal"].role), indent=1)
-        reply = parse_json_object(complete(state, TOOL_SYSTEM + catalog, state["question"], 300))
+        catalog = prompt_catalog(state["principal"].role)
+        reply = parse_json_object(complete(state, TOOL_SYSTEM + catalog, state["question"], 200))
         reply = reply or {}
         arguments = reply.get("arguments")
         return {
@@ -241,9 +287,9 @@ def build_graph(deps: AskDeps):
             # Nothing to say, so no reason to pay for a model call that might invent something.
             update = _done(state, "no_answer", NO_ROWS, "no_rows", tool_calls=[call])
             return {**update, "steps": ["write_answer"]}
-        rows = json.dumps(result.rows, default=str, indent=1)
+        rows = compact_rows(result.rows)
         user = f"[{RESULT_KEY}] {result.tool} returned {result.row_count} rows:\n{rows}\n\n"
-        reply = complete(state, WRITER_SYSTEM, f"{user}Question: {state['question']}", 600)
+        reply = complete(state, WRITER_SYSTEM, f"{user}Question: {state['question']}", 400)
         if RESULT_KEY not in _CITATION.findall(reply):
             update = _done(state, "no_answer", IDK, "no_valid_citation", tool_calls=[call])
         else:
@@ -292,6 +338,8 @@ def ask(graph, principal: Principal, question: str, budget: RunBudget) -> AgentA
         return AgentAnswer("none", "error", OVER_BUDGET, reason="budget")
     except ModelSetupError:
         return AgentAnswer("none", "error", MODEL_SETUP, reason="model_setup")
+    except ModelOutOfAllowance:
+        return AgentAnswer("none", "error", MODEL_ALLOWANCE, reason="allowance_used")
     except ModelBusy:
         return AgentAnswer("none", "error", MODEL_BUSY, reason="rate_limited")
     except LLMError:

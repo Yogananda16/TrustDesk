@@ -23,6 +23,16 @@ end in the generic "unavailable" reply, which reads like a broken app.
 | What the person sees | `/ask` still answers 200 with status `error` and "The assistant is busy right now (the model provider's rate limit). Please try again in a moment." No status code, provider text or trace reaches the page | A rate limit is expected on a free tier, so it gets its own plain reply, distinct from an outage. | A 429 or 503 from `/ask`. |
 | Prices | The gpt-oss rows are Groq's published paid prices, so the cost log shows what a paid plan would charge | The spend cap still limits tokens per question. | |
 
+### Update, after the first real runs
+
+| Decision | Choice | Why |
+|---|---|---|
+| Which limit ran out | A 429 carries Groq's error code and the `x-ratelimit-remaining-*` / `x-ratelimit-reset-*` values into the log line | "Busy" alone did not say whether the per-minute tokens or the daily requests were spent. |
+| Daily allowance | Remaining requests of 0, or a Retry-After over a minute, ends at once in `ModelOutOfAllowance`, with its own reply ("used up its allowance for now") | Waiting a moment cannot help, so the page should not say it will. |
+| Per-minute limit | The gateway waits out a Retry-After of up to 20 seconds, at most 30 seconds in total per call, then says "busy" | Groq's per-minute token window usually clears in that time. |
+| Smaller requests | The tool picker sees compact tool hints instead of the indented JSON schema; tool rows are compact with empty fields left out; output limits lowered (tool picker 200, writer 400, policy answer 400 instead of 1,024; reasoning headroom 384) | Measured with a counting fake model: a data question went from about 4,800 to 3,200 reserved tokens (prompt plus output limits), a policy question from about 2,700 to 1,800, against an 8,000-token minute. |
+| What the page shows | The assistant panel shows the server's own error reply instead of one fixed "short break" line | Each failure already had a plain, safe reason; the page was hiding it. |
+
 Sources: [OpenAI compatibility](https://console.groq.com/docs/openai) (base URL, unsupported fields), [Rate limits](https://console.groq.com/docs/rate-limits.md) (429 and `retry-after`), [Models](https://console.groq.com/docs/models.md) (production list, prices).
 
 ## What this costs

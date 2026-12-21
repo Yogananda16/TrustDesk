@@ -16,6 +16,7 @@ from backend.llm_gateway import (
     LLMError,
     Message,
     ModelBusy,
+    ModelOutOfAllowance,
     ModelSetupError,
     RunBudget,
     build_gateway,
@@ -383,7 +384,7 @@ def test_gpt_oss_on_groq_gets_short_hidden_reasoning_and_token_headroom():
 
     out = GroqProvider("k", "openai/gpt-oss-20b", _client(handler)).complete("s", HELLO, 50, 5)
     body = seen["body"].replace(b" ", b"")
-    assert b'"max_tokens":562' in body
+    assert b'"max_tokens":434' in body
     assert b'"reasoning_effort":"low"' in body and b'"include_reasoning":false' in body
     assert out.text == '{"route": "data"}'
 
@@ -405,3 +406,77 @@ def test_other_groq_models_get_no_reasoning_fields():
     assert b"reasoning" not in seen["body"] and b'"max_tokens":50' in seen["body"].replace(
         b" ", b""
     )
+
+
+# --------------------------------------------------------------- which allowance ran out
+
+
+def _limited(headers):
+    body = {"error": {"code": "rate_limit_exceeded", "message": "Limit reached for org abc"}}
+    return GroqProvider(
+        "gsk-secret",
+        "openai/gpt-oss-20b",
+        _client(lambda r: httpx.Response(429, headers=headers, json=body)),
+    )
+
+
+def test_a_429_names_the_code_and_the_remaining_allowance():
+    headers = {
+        "retry-after": "7",
+        "x-ratelimit-remaining-requests": "0",
+        "x-ratelimit-reset-requests": "2h30m",
+    }
+    with pytest.raises(RateLimited) as caught:
+        _limited(headers).complete("s", HELLO, 5, 5)
+    error = caught.value
+    assert error.code == "rate_limit_exceeded" and error.daily_allowance_used
+    assert str(error) == (
+        "HTTP 429 rate_limit_exceeded requests_left=0 requests_reset=2h30m retry_after=7s"
+    )
+
+
+def test_a_spent_daily_allowance_fails_at_once_with_its_own_error(caplog):
+    gw, sleeps = make(_limited({"retry-after": "5", "x-ratelimit-remaining-requests": "0"}))
+    with caplog.at_level(logging.WARNING, logger="trustdesk.llm"):
+        with pytest.raises(ModelOutOfAllowance):
+            gw.complete("sys", HELLO, budget=RunBudget(10_000, 1.0), max_tokens=20)
+    assert sleeps == []
+    assert "requests_left=0" in caplog.text and "gsk-secret" not in caplog.text
+    assert "org abc" not in caplog.text
+
+
+def test_a_retry_after_over_a_minute_is_treated_as_an_allowance_not_a_blip():
+    gw, sleeps = make(_limited({"retry-after": "3600"}))
+    with pytest.raises(ModelOutOfAllowance):
+        gw.complete("sys", HELLO, budget=RunBudget(10_000, 1.0), max_tokens=20)
+    assert sleeps == []
+
+
+def test_a_per_minute_limit_is_waited_out_then_answered():
+    calls = {"n": 0}
+
+    def handler(request):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            return httpx.Response(
+                429, headers={"retry-after": "12", "x-ratelimit-remaining-tokens": "0"}
+            )
+        return httpx.Response(
+            200,
+            json={
+                "choices": [{"message": {"content": "ok"}}],
+                "usage": {"prompt_tokens": 1, "completion_tokens": 1},
+            },
+        )
+
+    gw, sleeps = make(GroqProvider("k", "openai/gpt-oss-20b", _client(handler)))
+    assert gw.complete("sys", HELLO, budget=RunBudget(10_000, 1.0), max_tokens=20).text == "ok"
+    assert sleeps == [12.0]
+
+
+def test_waiting_stops_once_the_total_wait_would_pass_thirty_seconds():
+    gw, sleeps = make(_limited({"retry-after": "18"}), max_retries=5)
+    with pytest.raises(ModelBusy) as caught:
+        gw.complete("sys", HELLO, budget=RunBudget(10_000, 1.0), max_tokens=20)
+    assert not isinstance(caught.value, ModelOutOfAllowance)
+    assert sleeps == [18.0]
