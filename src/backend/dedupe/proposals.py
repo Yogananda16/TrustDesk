@@ -281,3 +281,49 @@ def get_proposal(engine: Engine, principal: Principal, proposal_id: int) -> Prop
     if not found:
         raise ProposalNotFound(f"No proposal {proposal_id}.")
     return found[0]
+
+
+# What a steward needs on screen to judge a pair. Contact fields come through the
+# masked view, so a role without contact access would see them as null.
+_READ_RECORDS = text("""
+    SELECT id, first_name, preferred_name, last_name, former_last_name, class_year,
+           school, degree, email, phone, address_line1, city, state, postal_code,
+           assigned_officer_id
+    FROM alumni_masked
+    WHERE id IN (:a, :b)
+    ORDER BY id
+""")
+
+# True while both records still match the fingerprints taken at proposal time,
+# which is exactly when an approval can succeed.
+_UNCHANGED = text("""
+    SELECT td_alumni_fingerprint(alumni_id_a) IS NOT DISTINCT FROM fingerprint_a
+       AND td_alumni_fingerprint(alumni_id_b) IS NOT DISTINCT FROM fingerprint_b
+    FROM dedupe_proposals
+    WHERE id = :id
+""")
+
+
+def proposal_detail(engine: Engine, principal: Principal, proposal_id: int) -> dict[str, Any]:
+    """One proposal with both records side by side, and whether either changed.
+
+    Everything is read in one transaction as the principal, so row-level security
+    applies to the proposal and to both records.
+    """
+    with as_principal(engine, principal) as connection:
+        found = _read(
+            connection,
+            f"SELECT {_COLUMNS} FROM dedupe_proposals WHERE id = :id",
+            {"id": proposal_id},
+        )
+        if not found:
+            raise ProposalNotFound(f"No proposal {proposal_id}.")
+        proposal = found[0]
+        records = [
+            dict(r._mapping)
+            for r in connection.execute(
+                _READ_RECORDS, {"a": proposal.alumni_id_a, "b": proposal.alumni_id_b}
+            )
+        ]
+        unchanged = connection.execute(_UNCHANGED, {"id": proposal_id}).scalar_one()
+    return {**proposal.as_dict(), "records": records, "records_unchanged": bool(unchanged)}

@@ -19,11 +19,12 @@ Last updated: 2026-12-21. Update this after each task.
 - Phase 5, proposals table: `dedupe_proposals`, migration 0006, module
   `backend/dedupe/proposals.py` (decision 0019). After upgrading, run
   `alembic -c src/backend/db/alembic.ini upgrade head`.
+- Phase 5, review API: `/dedupe/proposals` list, detail, propose, decide
+  (decision 0020). Walkthrough in [manual-testing.md](manual-testing.md).
 
 ## Next
 
-**Phase 5, duplicate cleanup with human approval**, remaining PRs: API, close
-out. Agreed:
+**Phase 5, duplicate cleanup with human approval**, remaining PR: close out. Agreed:
 
 - Approval only records the decision; nothing writes alumni data.
 - A steward cannot approve their own proposal.
