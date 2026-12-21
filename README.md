@@ -183,7 +183,7 @@ pytest
 ## 9. Repository Structure
 
 ```
-src/backend/   FastAPI service: api, agents, rag, tools_mcp, llm_gateway, auth, db, guardrails, core
+src/backend/   FastAPI service: api, agents, rag, dedupe, tools_mcp, llm_gateway, auth, db, guardrails, core
 src/frontend/  staff chat and approval screens (planned)
 data/          synthetic data: generators, policies, golden question set
 evals/         quality, safety, and cost checks
