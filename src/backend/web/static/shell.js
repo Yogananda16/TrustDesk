@@ -43,11 +43,11 @@ export function renderShell(root, hash) {
       el("a", { href: "#/" }, "Switch person")),
     page,
     el("div", { class: "foot" }, el("span", {}, "TrustDesk"), el("span", {}, "Demo with made-up data")),
-    assistant.button, assistant.panel));
-  assistant.reset();
+    assistant.hint, assistant.button, assistant.panel));
+  assistant.sync();
 
   const blocked = (why) => page.replaceChildren(el("h1", {}, "This page is not open to you"), el("p", { class: "lead" }, why));
-  if (current === "/dashboard") renderDashboard(page);
+  if (current === "/dashboard") { renderDashboard(page); assistant.openOnce(); }
   else if (current === "/alumni" || current === "/portfolio") {
     if (!can("alumni.read_basic")) blocked("Your role can't open alumni records.");
     else if (arg && /^\d+$/.test(arg)) renderProfile(page, Number(arg));

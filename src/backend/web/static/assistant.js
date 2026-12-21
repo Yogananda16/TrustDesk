@@ -1,6 +1,6 @@
 // The "Ask assistant" side panel, on every page. One panel per signed-in person, kept while
 // they move between pages so the conversation is not lost.
-import { api, el, session, tick } from "/app/core.js";
+import { api, el, markSeen, seen, session, tick } from "/app/core.js";
 
 // Questions from the 100-question test set, picked per role. "Works" ones are inside what the
 // role may see; "refused" ones are deliberately outside it.
@@ -31,23 +31,34 @@ let current = null;
 
 export function mountAssistant() {
   const s = session();
-  if (!current || current.staff_id !== s.staff_id) current = build(s);
+  if (!current || current.token !== s.token) current = build(s);
   return current;
 }
 
 function build(s) {
   const ex = EXAMPLES[s.role] ?? EXAMPLES.student_caller;
   const panel = el("aside", { class: "panel", "aria-label": "Ask assistant", "aria-hidden": "true" });
-  const button = el("button", { type: "button", class: "fab" }, "Ask assistant");
+  const button = el("button", { type: "button", class: "fab", "aria-expanded": "false" },
+    el("span", { class: "fab-dot", "aria-hidden": "true" }), "Ask assistant");
+  // A first-time hint beside the button, once per sign-in, until dismissed or the panel opens.
+  const hintClose = el("button", { type: "button", class: "assist-hint-x", "aria-label": "Dismiss" }, "×");
+  const hint = el("div", { class: "assist-hint", role: "status", hidden: seen("hint") },
+    el("strong", {}, "New here?"), " Try asking me something you are, and are not, allowed to see.", hintClose);
+  const quiet = () => { button.classList.remove("pulse"); hint.hidden = true; markSeen("hint"); };
+  hintClose.addEventListener("click", quiet);
+  if (!seen("hint")) button.classList.add("pulse");
   const log = el("div", { class: "log", "aria-live": "polite" });
   const input = el("input", { type: "text", placeholder: "Type a question…", "aria-label": "Your question", maxlength: "500" });
   const send = el("button", { type: "submit" }, "Ask");
   const guide = el("div", { class: "showme", hidden: true });
 
-  const open = (v) => {
+  const open = (v, { auto = false } = {}) => {
     panel.classList.toggle("open", v);
     panel.setAttribute("aria-hidden", String(!v));
-    if (v) input.focus();
+    button.setAttribute("aria-expanded", String(v));
+    document.body.classList.toggle("assist-open", v);
+    if (v) markSeen("opened");
+    if (v && !auto) { quiet(); input.focus(); }
   };
   button.addEventListener("click", () => open(!panel.classList.contains("open")));
   const close = el("button", { type: "button", class: "ghost" }, "Close");
@@ -103,13 +114,13 @@ function build(s) {
   }
 
   const form = el("form", {}, input, send);
-  form.addEventListener("submit", (e) => { e.preventDefault(); ask(input.value); });
+  form.addEventListener("submit", (e) => { e.preventDefault(); quiet(); ask(input.value); });
 
   const tryBox = el("div", { class: "try" }, el("strong", {}, "Not sure what to ask?"));
   const example = (q, works) => {
     const b = el("button", { type: "button", class: works ? "ok-outline" : "bad-outline" },
       el("small", { style: "display:block;font-weight:600" }, works ? "Try one that works" : "Try one that's refused"), q);
-    b.addEventListener("click", () => ask(q));
+    b.addEventListener("click", () => { quiet(); ask(q); });
     return b;
   };
   tryBox.append(...ex.works.slice(0, 1).map((q) => example(q, true)), ...ex.refused.slice(0, 1).map((q) => example(q, false)));
@@ -136,5 +147,11 @@ function build(s) {
         "Ask about alumni, gifts or office policies. It only uses what your role may see, and shows where each answer came from."),
       guide),
     log, tryBox, form);
-  return { staff_id: s.staff_id, button, panel, reset() {} };
+  return {
+    token: s.token, button, hint, panel,
+    // The first dashboard visit after signing in opens the panel once, so the example
+    // questions are right there. Once closed, it stays closed.
+    openOnce() { if (!seen("opened")) open(true, { auto: true }); },
+    sync() { document.body.classList.toggle("assist-open", panel.classList.contains("open")); },
+  };
 }
