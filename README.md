@@ -51,18 +51,42 @@ A field a role may not see is not hidden quietly. It shows a red **Not permitted
 
 ```mermaid
 flowchart LR
-    U[Staff member] --> W[Web app]
-    W --> API[FastAPI service<br/>signed token, permission check]
-    API --> T[Read-only tools<br/>fixed list, audit-logged]
-    API --> A[Ask agent<br/>LangGraph]
-    A --> R[Role-filtered retrieval<br/>policy documents]
-    A --> T
-    A --> M[Model gateway<br/>retries, spend cap]
-    T --> DB[(PostgreSQL + pgvector<br/>row-level security)]
-    R --> DB
-    API --> D[Duplicate review<br/>matcher, proposals, approval]
-    D --> DB
+    PEOPLE["People<br/>student caller, gift officer,<br/>data steward, director"]
+    WEB["Web app"]
+    AUTH["Sign-in and permission check<br/>signed token, deny by default"]
+
+    subgraph API["FastAPI service"]
+        direction TB
+        ASK["Ask agent<br/>LangGraph"]
+        TOOLS["Read-only tools<br/>fixed list"]
+        RAG["Cited policy search<br/>role-filtered"]
+        DEDUPE["Duplicate review<br/>matcher and human approval"]
+        GW["Model gateway<br/>retries, spend cap"]
+        ASK --> TOOLS
+        ASK --> RAG
+        ASK --> GW
+    end
+
+    LLM["Model provider<br/>Groq, xAI or Anthropic"]
+    DB[("PostgreSQL + pgvector<br/>row-level security, column masking,<br/>audit log")]
+
+    PEOPLE --> WEB --> AUTH --> API
+    GW --> LLM
+    TOOLS --> DB
+    RAG --> DB
+    DEDUPE --> DB
+
+    classDef people fill:#eef2f7,stroke:#9aa7b8,color:#1b2a41
+    classDef app fill:#e6eefb,stroke:#00356b,color:#00356b
+    classDef data fill:#e9f6ec,stroke:#2e7d32,color:#1b4d1f
+    classDef ext fill:#fff4e0,stroke:#c77700,color:#5a3600
+    class PEOPLE people
+    class WEB,AUTH,ASK,TOOLS,RAG,DEDUPE,GW app
+    class DB data
+    class LLM ext
 ```
+
+Read it left to right: a person signs in, the API checks their role, and every path to the data ends at Postgres, which applies the rules again. The model never touches the database directly, and nothing in the diagram can write an alumni record.
 
 | Layer | What it does | Where to read more |
 |---|---|---|
@@ -72,6 +96,19 @@ flowchart LR
 | **Cited RAG** | Policy documents are cut into chunks and searched by meaning and by keyword. The role filter runs *inside the database before ranking*, so text a role may not read never reaches the model. | [rag.md](docs/rag.md) |
 | **Ask agent** | A short, fixed LangGraph graph: route the question, call at most one tool, write an answer with citations, or decline. | [decision 0015](docs/decisions/0015-ask-agent-graph.md) |
 | **Duplicate cleanup** | A rule-based matcher scores pairs of records and gives the reasons. A person approves or rejects. Approval records a decision only. | [decision 0018](docs/decisions/0018-rule-based-duplicate-matcher.md), [0020](docs/decisions/0020-duplicate-review-api.md) |
+
+### Cited answers (RAG) in short
+
+For policy questions the assistant first *finds* the right passages, then lets the model write an answer from only those passages.
+
+| Step | What happens |
+|---|---|
+| 1. Chunk | Policy documents are cut into sections, each with a stable key such as `staff-email-appeals#2`. |
+| 2. Search | Vector search and keyword search run together and are merged. The role filter runs inside Postgres first, so a restricted passage can never appear. |
+| 3. Check | If the best passages are weak, the model is not called and the answer is "I don't know". |
+| 4. Answer | The model answers from the passages shown. Each citation must point at a passage that was actually shown. |
+
+Measured on my 100-question golden set (no model involved, retrieval only): the right document came back for **25 of 25** answerable questions, **7 of 7** must-abstain questions abstained, and **0 leaks** across 400 role-and-question pairs. The "I don't know" thresholds were tuned on the same questions, so a held-out set is still to do. Full design, tests and limits: [docs/rag.md](docs/rag.md).
 
 ### Duplicate cleanup with a human in the loop
 
@@ -108,6 +145,26 @@ This is the part I care about most. I treat the build as a series of small, revi
 | **Measure, then report** | Numbers like the matcher scores above come from a command you can rerun. If it is not measured, the docs say so. |
 | **Say what is weak** | Each decision note ends with costs and risks, and the Limitations section below is the honest short list. |
 | **Keep cost in view** | One gateway for every model call with a hard spend cap, a daily request limit on the demo, and notes on cost in [docs/learning](docs/learning/cost-and-context.md). |
+
+### Decisions and learning notes
+
+I keep two kinds of notes, and this README only summarises them.
+
+**Decision notes** record a choice that had a real trade-off. A few that shaped the project:
+
+| Note | The choice, in one line |
+|---|---|
+| [0009](docs/decisions/0009-roles-and-signed-tokens.md) | Deny by default; admins cannot read gifts; no role can write alumni data. |
+| [0010](docs/decisions/0010-row-level-security-and-masking.md) | The same access rules enforced again inside Postgres. |
+| [0011](docs/decisions/0011-read-only-tools-and-audit-log.md) | A fixed list of read-only tools instead of AI-written SQL, with every call logged. |
+| [0014](docs/decisions/0014-role-filtered-retrieval-and-abstaining.md) | Citations must match a shown passage, and weak retrieval means "I don't know". |
+| [0015](docs/decisions/0015-ask-agent-graph.md) | A short, fixed agent graph with one tool call, not a free-running agent. |
+| [0018](docs/decisions/0018-rule-based-duplicate-matcher.md) | A matcher with named points, so every suggestion shows its reasons. |
+| [0019](docs/decisions/0019-duplicate-proposals-table.md) | A second person decides, and a record that changed cannot be approved. |
+
+All 28 are listed in the [decision index](docs/decisions/README.md).
+
+**Learning notes** explain a concept in plain words: what it is, why it is here, how it works, and one surprise. Good starting points: [row-level security](docs/learning/row-level-security.md), [retrieval and saying "I don't know"](docs/learning/retrieval-and-abstaining.md), [human approval](docs/learning/human-approval.md), [Docker](docs/learning/docker.md). The full list is in [docs/learning](docs/learning/README.md).
 
 ### Build phases
 
