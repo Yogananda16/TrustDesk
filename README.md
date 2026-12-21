@@ -4,7 +4,7 @@
 
 **GitHub Repository:** https://github.com/Yogananda16/TrustDesk
 
-**Status:** Phase 2 in progress – roles, permissions, and database row-level security done; read-only tools next.
+**Status:** Phase 4 in progress – the Ask agent graph is built; the `/ask` endpoint is next.
 
 ---
 
@@ -26,7 +26,7 @@ The design is planned as small, testable layers. Only the first two are built so
 2. **Database:** PostgreSQL with pgvector. Row-level security enforces roles in the database itself (Phase 2).
 3. **Tools:** read-only MCP tools the assistant can call (Phase 2).
 4. **Retrieval (RAG):** search over policy documents, filtered by the user's role inside the database before anything is ranked, with source citations or "I don't know" (Phase 3). It uses free local embeddings and merges vector and keyword search. Full design, tests, scores, and limits: [docs/rag.md](docs/rag.md).
-5. **Ask agent:** a LangGraph agent that plans, calls tools, and answers with citations (Phase 4).
+5. **Ask agent:** a LangGraph agent that routes each question to the documents or to one read-only tool, and answers with citations (Phase 4). It has no way into the data except the tool runner.
 6. **Human approval:** a dedupe workflow that proposes record merges and waits for a person to approve (Phase 5).
 7. **Quality:** evals on a 100-question golden set, tracing, and a CI quality gate (Phase 6).
 
@@ -36,8 +36,8 @@ More detail, marked as planned until built: [architecture](docs/architecture/ove
 
 | | Technologies |
 |---|---|
-| **Built** | Python 3.12, FastAPI, PostgreSQL + pgvector, SQLAlchemy + Alembic, Docker Compose, GitHub Actions, ruff, pytest |
-| **Planned** | LangGraph, MCP, Claude, Langfuse, AWS (EC2) |
+| **Built** | Python 3.12, FastAPI, PostgreSQL + pgvector, SQLAlchemy + Alembic, Docker Compose, GitHub Actions, ruff, pytest, LangGraph |
+| **Planned** | MCP, Claude, Langfuse, AWS (EC2) |
 
 ## 4. Build Phases and Status
 
@@ -46,8 +46,8 @@ More detail, marked as planned until built: [architecture](docs/architecture/ove
 | 0 | Repo setup: FastAPI `/health`, Docker Compose with Postgres + pgvector, CI | ✅ Done |
 | 1 | Database schema, synthetic data, policy documents, 100-question golden set | ✅ Done |
 | 2 | Roles, row-level security, read-only MCP tools | ✅ Done |
-| 3 | Model wrapper + role-filtered RAG with citations | ⬜ Not started |
-| 4 | LangGraph Ask agent | ⬜ Not started |
+| 3 | Model wrapper + role-filtered RAG with citations | ✅ Done |
+| 4 | LangGraph Ask agent | 🟡 In progress |
 | 5 | Dedupe workflow with human approval | ⬜ Not started |
 | 6 | Evals, chaos tests, CI quality gate | ⬜ Not started |
 | 7 | AWS deploy + monitoring | ⬜ Not started |
@@ -72,6 +72,7 @@ Each decision note covers the problem, the options, the choice, the cost, and th
 - [0012](docs/decisions/0012-model-wrapper.md): One wrapper for every model call, with retries, a hard spend cap, and a fake model for tests
 - [0013](docs/decisions/0013-chunks-and-local-embeddings.md): Policy documents cut into citable chunks, free local embeddings, and the role filter enforced inside Postgres
 - [0014](docs/decisions/0014-role-filtered-retrieval-and-abstaining.md): Role-filtered hybrid search, citations that must point at a shown chunk, and an abstain rule scored on the golden set
+- [0015](docs/decisions/0015-ask-agent-graph.md): The Ask agent as a short, fixed graph: one tool call, only the caller's tools shown, every call through the audited tool runner
 
 ## 6. Development Approach
 

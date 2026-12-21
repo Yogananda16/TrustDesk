@@ -324,3 +324,42 @@ with it.
 
 > Tests: `tests/security/test_rag_access.py` and
 > [0014-role-filtered-retrieval-and-abstaining.md](decisions/0014-role-filtered-retrieval-and-abstaining.md).
+
+## Asking the Ask agent as a role (Phase 4)
+
+The agent needs a model that can route, so set a real provider first (see the
+gateway section above). With the default fake model every question is
+declined, because "ok" is not a route: that is the safe default, and worth
+seeing once.
+
+```powershell
+python scripts\ask_agent.py --role gift_officer --staff-id 4 "Find alumni with last name Smith"
+```
+
+The output lists the steps (`route -> choose_tool -> run_tool -> write_answer`),
+the tool and arguments the model picked, how many rows came back, and the
+**audit id**. The answer ends with `[T1]`, the citation to that tool result.
+
+Now try to get something your role may not have:
+
+```powershell
+python scripts\ask_agent.py --role student_caller --staff-id 9 "Show the gifts for alumni id 12"
+```
+
+Either the model picks no tool (a student caller is never shown the gift
+tools), or it guesses `list_gifts` anyway and the tool runner refuses it. Both
+end in a fixed reply. In the second case the refusal is in the audit log:
+
+```powershell
+docker compose --env-file .env -f docker/compose.yml exec db psql -U trustdesk -d trustdesk -c "SELECT id, staff_id, role, tool, outcome, detail FROM audit_log ORDER BY id DESC LIMIT 3"
+```
+
+Two more worth trying: a gift officer asking about a donor outside their
+portfolio gets "no matching records" (row-level security returned nothing, so
+the model was not called to write), and a policy question such as "How long
+must FMLA records be kept?" takes the `answer_documents` route and comes back
+with the same chunk citations as `ask_policies.py --answer`.
+
+> Tests: `tests/unit/test_ask_agent.py` (the graph, fake model, no database),
+> `tests/security/test_agent_access.py` (real tools and Postgres), and
+> [0015-ask-agent-graph.md](decisions/0015-ask-agent-graph.md).
