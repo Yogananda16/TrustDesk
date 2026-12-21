@@ -17,6 +17,9 @@ from backend.tools_mcp.catalog import (
 EXPECTED = {
     "find_alumni": Permission.ALUMNI_READ_BASIC,
     "get_alumni": Permission.ALUMNI_READ_BASIC,
+    "count_alumni": Permission.ALUMNI_READ_BASIC,
+    "count_donors": Permission.GIFT_READ,
+    "count_pending_duplicates": Permission.DEDUPE_PROPOSE,
     "list_gifts": Permission.GIFT_READ,
     "giving_summary": Permission.GIFT_READ,
     "list_events": Permission.EVENT_READ,
@@ -50,21 +53,32 @@ def test_what_each_role_can_call():
     assert {t.name for t in tools_for(Role.STUDENT_CALLER)} == {
         "find_alumni",
         "get_alumni",
+        "count_alumni",
         "list_events",
     }
     assert {t.name for t in tools_for(Role.GIFT_OFFICER)} == {
         "find_alumni",
         "get_alumni",
+        "count_alumni",
+        "count_donors",
+        "count_pending_duplicates",
         "list_gifts",
         "giving_summary",
         "list_events",
     }
     # The admin's one tool is about accounts, not about alumni money.
-    assert {t.name for t in tools_for(Role.ADMIN)} == {"find_alumni", "get_alumni", "list_staff"}
+    assert {t.name for t in tools_for(Role.ADMIN)} == {
+        "find_alumni",
+        "get_alumni",
+        "count_alumni",
+        "list_staff",
+    }
     # The director reads everything except the account list.
     assert {t.name for t in tools_for(Role.DIRECTOR)} == {
         "find_alumni",
         "get_alumni",
+        "count_alumni",
+        "count_donors",
         "list_gifts",
         "giving_summary",
         "list_events",

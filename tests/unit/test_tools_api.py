@@ -37,7 +37,12 @@ def test_tools_needs_a_token(client):
 def test_a_student_caller_is_shown_only_its_own_tools(client):
     body = client.get("/tools", headers=headers_for(Role.STUDENT_CALLER)).json()
     assert body["role"] == "student_caller"
-    assert {t["name"] for t in body["tools"]} == {"find_alumni", "get_alumni", "list_events"}
+    assert {t["name"] for t in body["tools"]} == {
+        "find_alumni",
+        "get_alumni",
+        "count_alumni",
+        "list_events",
+    }
     assert all("permission" in t and "arguments" in t for t in body["tools"])
 
 

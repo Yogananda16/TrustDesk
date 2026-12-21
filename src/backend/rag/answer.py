@@ -19,6 +19,7 @@ from dataclasses import dataclass, field
 
 from sqlalchemy import Engine
 
+from backend.auth.permissions import DOCUMENT_TIER_PERMISSION, Role, can_read_tier
 from backend.auth.tokens import Principal
 from backend.llm_gateway import Gateway, Message, RunBudget
 
@@ -61,9 +62,19 @@ class Citation:
     quote: str  # the exact chunk text, so a reader can check the claim
 
 
+TIER_LABELS = {"staff": "a staff-only policy", "hr_only": "an HR-only policy"}
+
+
+def restricted_text(tier: str) -> str:
+    return (
+        f"That is covered by {TIER_LABELS.get(tier, 'a policy')} your role can't read, "
+        "so the assistant can't show it."
+    )
+
+
 @dataclass(frozen=True)
 class Answer:
-    status: str  # "answered" or "no_answer"
+    status: str  # "answered", "no_answer", or "refused" (in a tier the caller can't read)
     text: str
     citations: list[Citation] = field(default_factory=list)
     reason: str = ""  # why there is no answer: "weak_retrieval", "no_valid_citation"
@@ -97,9 +108,15 @@ def answer_question(
     budget: RunBudget,
     embedder: Embedder | None = None,
     k: int = 4,
+    explain_restricted: bool = False,
 ) -> Answer:
-    hits = retrieve(engine, principal, question, embedder or default_embedder(), k=k)
+    embedder = embedder or default_embedder()
+    hits = retrieve(engine, principal, question, embedder, k=k)
     if not is_confident(hits):
+        if explain_restricted:
+            tier = restricted_tier(engine, principal, question, embedder)
+            if tier:
+                return Answer("refused", restricted_text(tier), reason=f"tier:{tier}")
         return Answer("no_answer", IDK, reason="weak_retrieval")
 
     passages = "\n\n".join(f"[{h.chunk_key}] {h.title} / {h.heading}\n{h.content}" for h in hits)
@@ -121,3 +138,26 @@ def answer_question(
         citations=[_citation(shown[key]) for key in valid],
         dropped_citations=dropped,
     )
+
+
+def restricted_tier(
+    engine: Engine, principal: Principal, question: str, embedder: Embedder
+) -> str | None:
+    """Would this be answered from a tier the caller can't read? Returns that tier, or None.
+
+    So that "Not permitted" means not permitted, instead of a vague "I don't
+    know" (decision 0027). It searches as a role that reads every tier, inside
+    the server only, and returns just the tier's name: no passage, title or
+    text from it ever reaches the caller or the model. What a caller learns is
+    that a document of that tier covers the question; document titles and tiers
+    are not secret in this office, their text is.
+    """
+    hidden = {tier for tier in DOCUMENT_TIER_PERMISSION if not can_read_tier(principal.role, tier)}
+    if not hidden:
+        return None
+    everyone = Principal(staff_id=principal.staff_id, role=Role.DIRECTOR)
+    hits = retrieve(engine, everyone, question, embedder, k=4)
+    if not is_confident(hits):
+        return None
+    best = max(hits, key=lambda h: (h.coverage, h.vector_sim or 0.0))
+    return best.tier if best.tier in hidden else None

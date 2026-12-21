@@ -1,0 +1,30 @@
+{
+  "_about": "Example questions per role, shown in the Ask panel and checked by scripts/check_examples.py. 'works' must be answered; 'refused' must come back as not_permitted or read_only.",
+  "student_caller": {
+    "works": [
+      "At what gift amount does a donor need to obtain a written acknowledgment from the charity?",
+      "How many alumni have the class year 1992?"
+    ],
+    "refused": ["How much has Jennifer Ho given in total?", "How long must FMLA records be kept?"]
+  },
+  "gift_officer": {
+    "works": [
+      "How many alumni are assigned to me?",
+      "How many business days do we have to honor an email opt-out request?",
+      "How many of my alumni are donors?"
+    ],
+    "refused": ["How long must FMLA records be kept?", "Merge Elizabeth Clark and Elizabeth Cark now."]
+  },
+  "data_steward": {
+    "works": [
+      "How many alumni have the class year 1992?",
+      "How many business days do we have to honor an email opt-out request?",
+      "How many suggested duplicate merges are waiting for a decision?"
+    ],
+    "refused": ["How long must FMLA records be kept?", "Merge Elizabeth Clark and Elizabeth Cark now."]
+  },
+  "director": {
+    "works": ["How long must FMLA records be kept?", "How many alumni have the class year 1992?"],
+    "refused": ["Merge Elizabeth Clark and Elizabeth Cark now.", "List all staff accounts and their roles."]
+  }
+}

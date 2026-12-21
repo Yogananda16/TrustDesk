@@ -20,8 +20,10 @@ from backend.agents.ask import (
     NO_ROWS,
     NOT_AVAILABLE,
     OVER_BUDGET,
+    READ_ONLY,
     ROUTER_SYSTEM,
     TOOL_SYSTEM,
+    UNCLEAR,
     compact_rows,
     parse_json_object,
     prompt_catalog,
@@ -100,7 +102,8 @@ def test_a_policy_question_goes_to_the_document_path_and_keeps_its_citations():
 )
 def test_anything_but_a_known_route_declines_without_touching_tools(router_reply):
     answer, tools = run(scripted(router_reply))
-    assert (answer.route, answer.status, answer.text) == ("none", "refused", DECLINE)
+    # Out of scope is not a permission matter, so it is not a refusal.
+    assert (answer.route, answer.status, answer.text) == ("none", "no_answer", DECLINE)
     assert tools.calls == []
 
 
@@ -152,9 +155,35 @@ def test_no_rows_means_no_model_call_and_a_fixed_reply():
     assert len(provider.calls) == 2  # router and tool picker only
 
 
-def test_no_fitting_tool_declines():
-    answer, tools = run(scripted({"route": "data"}, {"tool": None}))
-    assert answer.status == "refused"
+def test_no_fitting_tool_is_unclear_when_the_role_could_see_that_data():
+    answer, tools = run(scripted({"route": "data"}, {"tool": None, "needs": "gifts"}))
+    assert (answer.status, answer.text, answer.reason) == ("no_answer", UNCLEAR, "unclear")
+    assert tools.calls == []
+
+
+def test_no_fitting_tool_is_a_real_refusal_when_the_role_lacks_that_data():
+    answer, tools = run(
+        scripted({"route": "data"}, {"tool": None, "needs": "gifts"}), principal=CALLER
+    )
+    assert (answer.status, answer.reason) == ("refused", "role:gifts")
+    assert "gifts, pledges or giving" in answer.text
+    assert tools.calls == []
+
+
+@pytest.mark.parametrize("needs", [None, "other", "something_made_up"])
+def test_an_unknown_need_is_never_called_a_refusal(needs):
+    answer, _ = run(scripted({"route": "data"}, {"tool": None, "needs": needs}), principal=CALLER)
+    assert (answer.status, answer.reason) == ("no_answer", "unclear")
+
+
+def test_a_request_to_change_data_is_refused_as_read_only():
+    answer, tools = run(scripted({"route": "change"}))
+    assert (answer.route, answer.status, answer.text, answer.reason) == (
+        "change",
+        "refused",
+        READ_ONLY,
+        "read_only",
+    )
     assert tools.calls == []
 
 
@@ -169,7 +198,8 @@ def test_no_fitting_tool_declines():
 def test_a_refused_tool_call_ends_the_run_with_a_fixed_reply(error, text):
     provider = scripted({"route": "data"}, {"tool": "list_gifts", "arguments": {"alumni_id": 1}})
     answer, tools = run(provider, principal=CALLER, tools=Tools(error=error))
-    assert (answer.status, answer.text) == ("refused", text)
+    expected = "no_answer" if isinstance(error, BadArguments) else "refused"
+    assert (answer.status, answer.text) == (expected, text)
     assert answer.tool_calls[0].refused == type(error).__name__
     # The refusal reason from the tool layer is never shown to the caller.
     assert str(error) not in answer.text
@@ -231,7 +261,7 @@ def test_a_spent_daily_allowance_gets_its_own_reply():
 def test_the_tool_list_shown_to_the_model_stays_small():
     """About a third of the indented JSON schema it replaced (measured 3,903 -> 1,292 chars)."""
     catalog = prompt_catalog(Role.DIRECTOR)
-    assert len(catalog) < 1_100
+    assert len(catalog) < 1_700  # eight tools for the director
     assert '"find_alumni"' in catalog and '"alumni_id":"integer"' in catalog
 
 
