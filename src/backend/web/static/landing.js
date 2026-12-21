@@ -6,30 +6,68 @@ export function renderLanding(root) {
   const chips = el("div", { class: "chips" });
   const signedIn = session();
 
+  // On the public site a visitor types the access code they were given. It is kept for
+  // this tab only, so switching person later needs no retyping.
+  const CODE_KEY = "trustdesk.code";
+  const savedCode = () => sessionStorage.getItem(CODE_KEY);
+  const say = (text) => notice.replaceChildren(el("div", { class: "banner error" }, text));
+  const serverText = (r, fallback) => (typeof r.body?.detail === "string" && r.body.detail) || fallback;
+
   async function signIn(person, permissions) {
-    const result = await api("/auth/dev-login", { method: "POST", body: { staff_id: person.staff_id } });
-    if (!result.ok) {
-      notice.replaceChildren(el("div", { class: "banner error" }, "We couldn't sign you in just now. Please try again."));
-      return;
-    }
+    const body = { staff_id: person.staff_id };
+    if (savedCode()) body.access_code = savedCode();
+    const result = await api("/auth/dev-login", { method: "POST", body });
+    if (!result.ok) { say(serverText(result, "We couldn't sign you in just now. Please try again.")); return; }
     if (signedIn) tick("switch");
     saveSession({ token: result.body.token, staff_id: person.staff_id, role: result.body.role, name: person.name, title: person.title, permissions });
     location.hash = "#/dashboard";
   }
 
-  (async () => {
-    const roles = await api("/auth/dev-roles");
-    if (!roles.ok) {
-      notice.replaceChildren(el("div", { class: "banner error" }, "Sign-in is switched off on this site, so the demo people can't be opened right now."));
-      return;
-    }
-    const perms = Object.fromEntries(roles.body.people.map((p) => [p.staff_id, p.permissions]));
+  function showPeople(people) {
+    notice.replaceChildren();
+    const perms = Object.fromEntries(people.map((p) => [p.staff_id, p.permissions]));
+    chips.replaceChildren();
     for (const person of PEOPLE) {
       const chip = el("button", { type: "button", class: "chip" }, avatar(person.name),
         el("span", {}, el("strong", {}, person.name), el("small", {}, person.title), el("small", { class: "what" }, person.line)));
       chip.addEventListener("click", () => signIn(person, perms[person.staff_id] ?? []));
       chips.append(chip);
     }
+  }
+
+  async function unlock(code) {
+    const r = await api("/auth/demo-unlock", { method: "POST", body: { access_code: code } });
+    if (!r.ok) { sessionStorage.removeItem(CODE_KEY); return r; }
+    sessionStorage.setItem(CODE_KEY, code);
+    showPeople(r.body.people);
+    return r;
+  }
+
+  function askForCode() {
+    const input = el("input", { type: "password", id: "access-code", autocomplete: "off", required: true, placeholder: "Access code" });
+    const form = el("form", { class: "code-form" },
+      el("label", { for: "access-code" }, "Enter the access code you were given to open the demo."),
+      el("div", { class: "code-row" }, input, el("button", { type: "submit", }, "Continue")));
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const r = await unlock(input.value.trim());
+      if (!r.ok) say(r.status === 0 ? "We couldn't reach the service. Please try again." : serverText(r, "That code didn't work. Please check it and try again."));
+    });
+    chips.replaceChildren(form);
+    input.focus();
+  }
+
+  (async () => {
+    const mode = (await api("/auth/sign-in")).body?.mode;
+    if (mode === "picker") {
+      const roles = await api("/auth/dev-roles");
+      if (roles.ok) { showPeople(roles.body.people); return; }
+    } else if (mode === "code") {
+      if (savedCode() && (await unlock(savedCode())).ok) return;
+      askForCode();
+      return;
+    }
+    say("Sign-in is switched off on this site, so the demo people can't be opened right now.");
   })();
 
   root.replaceChildren(el("div", { class: "landing" },

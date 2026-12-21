@@ -177,7 +177,7 @@ def offline_client(database_url: str):
     from backend.llm_gateway import FakeProvider, Gateway
     from backend.main import create_app
 
-    settings = Settings(environment="local", jwt_secret=secrets.token_urlsafe(32))
+    settings = Settings(environment="local", jwt_secret=secrets.token_urlsafe(32), ask_per_minute=0)
     app = create_app(settings, engine=create_db_engine(database_url))
     gateway = Gateway(FakeProvider(responder=stand_in_model), sleep=lambda _: None)
     app.dependency_overrides[get_gateway] = lambda: gateway

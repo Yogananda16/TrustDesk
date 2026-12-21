@@ -7,7 +7,7 @@ from collections.abc import Callable, Sequence
 
 from backend.core.config import Settings
 
-from .budget import RunBudget
+from .budget import DailyCallCap, RunBudget
 from .pricing import cost_usd
 from .providers import (
     AnthropicProvider,
@@ -45,6 +45,14 @@ class ModelOutOfAllowance(ModelBusy):
     """
 
 
+class DailyCapReached(ModelOutOfAllowance):
+    """This server's own daily request cap (TRUSTDESK_LLM_DAILY_CALL_CAP) is used up.
+
+    Nothing was sent. It keeps a public demo inside the provider's free allowance
+    and a known cost, whoever is asking.
+    """
+
+
 class ModelSetupError(LLMError):
     """The provider refused the model name or the key. A server setting must change."""
 
@@ -67,12 +75,14 @@ class Gateway:
         max_retries: int = 3,
         backoff_base_s: float = 0.5,
         sleep: Callable[[float], None] = time.sleep,
+        daily_cap: DailyCallCap | None = None,
     ):
         self.provider = provider
         self.timeout_s = timeout_s
         self.max_retries = max_retries
         self.backoff_base_s = backoff_base_s
         self._sleep = sleep
+        self.daily_cap = daily_cap
 
     def complete(
         self,
@@ -88,6 +98,9 @@ class Gateway:
         waited = 0.0
         while True:
             attempts += 1
+            if self.daily_cap is not None and not self.daily_cap.take():
+                self._log_failure(attempts, started, "daily call cap reached")
+                raise DailyCapReached(f"daily cap of {self.daily_cap.limit} requests reached")
             try:
                 result = self.provider.complete(system, messages, max_tokens, self.timeout_s)
                 break
@@ -176,6 +189,9 @@ def build_gateway(settings: Settings) -> tuple[Gateway, RunBudget]:
     else:
         raise LLMError(f"unknown TRUSTDESK_LLM_PROVIDER: {name!r}")
     gateway = Gateway(
-        provider, timeout_s=settings.llm_timeout_s, max_retries=settings.llm_max_retries
+        provider,
+        timeout_s=settings.llm_timeout_s,
+        max_retries=settings.llm_max_retries,
+        daily_cap=DailyCallCap(settings.llm_daily_call_cap),
     )
     return gateway, RunBudget(settings.llm_run_token_cap, settings.llm_run_usd_cap)

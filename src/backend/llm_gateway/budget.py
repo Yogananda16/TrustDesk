@@ -1,6 +1,9 @@
-"""A hard cap on tokens and dollars for one run (one question, one agent run)."""
+"""Spending caps: tokens and dollars for one run (one question), and requests per day."""
 
+import threading
+from collections.abc import Callable
 from dataclasses import dataclass, field
+from datetime import UTC, date, datetime
 
 
 class BudgetExceeded(Exception):
@@ -31,3 +34,31 @@ class RunBudget:
     def record(self, tokens: int, usd: float) -> None:
         self.used_tokens += tokens
         self.used_usd += usd
+
+
+class DailyCallCap:
+    """At most `limit` model requests per UTC day, across every caller.
+
+    Each attempt counts, retries included, because that is what a provider's own
+    daily allowance counts. In memory, so a restart resets it (decision 0028).
+    """
+
+    def __init__(self, limit: int, today: Callable[[], date] | None = None):
+        self.limit = limit
+        self._today = today or (lambda: datetime.now(UTC).date())
+        self._day: date | None = None
+        self.used = 0
+        self._lock = threading.Lock()
+
+    def take(self) -> bool:
+        """Count one request. False (and nothing counted) once today's cap is reached."""
+        if self.limit <= 0:
+            return True
+        with self._lock:
+            today = self._today()
+            if today != self._day:
+                self._day, self.used = today, 0
+            if self.used >= self.limit:
+                return False
+            self.used += 1
+            return True

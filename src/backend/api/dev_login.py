@@ -1,19 +1,34 @@
-"""Pick-a-role sign-in for local development: `GET /auth/dev-roles`, `POST /auth/dev-login`.
+"""Pick-a-person sign-in for the demo.
 
-There is no password sign-in yet (an identity provider belongs with the
-deployment work). So that the web pages can be tried by hand, this mints a token
-for a fixed test person per role. It exists only when TRUSTDESK_ENVIRONMENT is
-`local`; anywhere else both endpoints answer 404, as if they were not there.
-See decision 0021.
+There is no password sign-in (no identity provider). So that the pages can be
+tried, this mints a token for one fixed test person per role. Three modes, from
+`GET /auth/sign-in`:
+
+- `picker`: TRUSTDESK_ENVIRONMENT is `local`. Anyone who reaches the server can
+  pick a person (decision 0021).
+- `code`: any other environment with TRUSTDESK_DEMO_ACCESS_CODE set. A visitor
+  types the code (`POST /auth/demo-unlock`) to see the people, and sends it again
+  with each sign-in. Attempts are rate-limited per address (decision 0028).
+- `off`: any other environment without a usable code. The people list and
+  sign-in answer 404, as if they were not there.
+
+The code only decides who may sign in. What a signed-in person can read is still
+decided by the token's role and Postgres row-level security, as before.
 """
 
 from __future__ import annotations
 
+import hmac
+import logging
+
 from fastapi import APIRouter, HTTPException, Request, status
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from backend.auth.permissions import Role, permissions_for, row_scope_for
 from backend.auth.tokens import TokenError, check_secret, issue_token
+from backend.core.rate_limit import client_key
+
+log = logging.getLogger("trustdesk.auth")
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -32,20 +47,73 @@ TEST_PEOPLE: list[tuple[int, Role, str]] = [
 ]
 
 
+# A shorter code is treated as not set: it could be guessed inside the rate limit.
+MIN_CODE_LENGTH = 10
+WRONG_CODE = "That code didn't work. Please check it and try again."
+TOO_MANY = "Too many tries. Please wait a few minutes and try again."
+
+
 class LoginBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     staff_id: int
+    access_code: str | None = Field(default=None, max_length=200)
+
+
+class UnlockBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    access_code: str = Field(max_length=200)
+
+
+def sign_in_mode(settings) -> str:
+    if settings.environment == "local":
+        return "picker"
+    code = settings.demo_access_code
+    if code is not None and len(code.get_secret_value()) >= MIN_CODE_LENGTH:
+        return "code"
+    return "off"
+
+
+def _not_found() -> HTTPException:
+    return HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not Found")
 
 
 def _only_local(request: Request) -> None:
-    if request.app.state.settings.environment != "local":
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not Found")
+    if sign_in_mode(request.app.state.settings) != "picker":
+        raise _not_found()
 
 
-@router.get("/dev-roles")
-def dev_roles(request: Request) -> dict:
-    _only_local(request)
+def _check_code(request: Request, given: str | None) -> None:
+    """In code mode: count the attempt, then compare in constant time."""
+    settings = request.app.state.settings
+    mode = sign_in_mode(settings)
+    if mode == "picker":
+        return
+    if mode == "off":
+        raise _not_found()
+    address = client_key(request)
+    wait = request.app.state.sign_in_limiter.hit(address)
+    if wait is not None:
+        log.warning("sign_in_limited address=%s", address)
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=TOO_MANY,
+            headers={"Retry-After": str(int(wait + 0.999))},
+        )
+    expected = settings.demo_access_code.get_secret_value().encode()
+    if not hmac.compare_digest((given or "").strip().encode(), expected):
+        log.warning("sign_in_wrong_code address=%s", address)
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=WRONG_CODE)
+
+
+@router.get("/sign-in")
+def sign_in(request: Request) -> dict:
+    """How this server lets people in: `picker`, `code` or `off`. Says nothing else."""
+    return {"mode": sign_in_mode(request.app.state.settings)}
+
+
+def _people() -> dict:
     return {
         "people": [
             {
@@ -60,10 +128,28 @@ def dev_roles(request: Request) -> dict:
     }
 
 
+@router.get("/dev-roles")
+def dev_roles(request: Request) -> dict:
+    """The test people, without a code. Local only."""
+    _only_local(request)
+    return _people()
+
+
+@router.post("/demo-unlock")
+def demo_unlock(body: UnlockBody, request: Request) -> dict:
+    """The test people, for a visitor who has the access code."""
+    _check_code(request, body.access_code)
+    return _people()
+
+
 @router.post("/dev-login")
 def dev_login(body: LoginBody, request: Request) -> dict:
-    """Sign in as one of the listed test people. Any other staff id is refused."""
-    _only_local(request)
+    """Sign in as one of the listed test people. Any other staff id is refused.
+
+    Outside `local` the access code must come with it, so a token can never be
+    had without the code, even by skipping the unlock step.
+    """
+    _check_code(request, body.access_code)
     people = {staff_id: role for staff_id, role, _ in TEST_PEOPLE}
     if body.staff_id not in people:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Unknown test person.")

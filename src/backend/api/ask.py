@@ -16,6 +16,7 @@ from pydantic import BaseModel, ConfigDict, StringConstraints
 from backend.agents import AgentAnswer, ask, build_graph, default_deps
 from backend.api.dependencies import CurrentEngine
 from backend.auth.dependencies import CurrentPrincipal
+from backend.core.rate_limit import client_key
 from backend.llm_gateway import Gateway, LLMError, RunBudget, build_gateway
 from backend.rag.answer import Citation
 
@@ -52,12 +53,30 @@ def get_gateway(request: Request) -> Gateway:
     return gateway
 
 
+TOO_FAST = "You're asking questions quickly. Please wait a few seconds and try again."
+
+
+def ask_rate_limit(request: Request) -> None:
+    """At most TRUSTDESK_ASK_PER_MINUTE questions a minute from one address.
+
+    Checked before the agent runs, so a refused question costs no model call.
+    """
+    wait = request.app.state.ask_limiter.hit(client_key(request))
+    if wait is not None:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=TOO_FAST,
+            headers={"Retry-After": str(int(wait + 0.999))},
+        )
+
+
 # What kind of reply this is, so a page can show a real refusal (red cross)
 # differently from "couldn't work that out" or a model problem. Derived from the
 # internal reason, which itself is never sent.
 ERROR_KINDS = {
     "rate_limited": "busy",
     "allowance_used": "allowance_used",
+    "daily_cap": "allowance_used",
     "model_setup": "model_setup",
     "budget": "too_big",
 }
@@ -103,6 +122,7 @@ def response_body(answer: AgentAnswer) -> dict:
 def ask_question(
     body: AskRequest,
     principal: CurrentPrincipal,
+    _limit: Annotated[None, Depends(ask_rate_limit)],
     engine: CurrentEngine,
     request: Request,
     gateway: Annotated[Gateway, Depends(get_gateway)],
