@@ -15,6 +15,7 @@ from backend.llm_gateway import (
     Gateway,
     LLMError,
     Message,
+    ModelBusy,
     RunBudget,
     build_gateway,
 )
@@ -23,6 +24,7 @@ from backend.llm_gateway.providers import (
     AnthropicProvider,
     GroqProvider,
     PermanentError,
+    RateLimited,
     TransientError,
     XAIProvider,
 )
@@ -278,3 +280,41 @@ def test_the_gateway_retries_a_grok_429_then_succeeds():
     gw, sleeps = make(XAIProvider("k", GROK, _client(handler)))
     response = gw.complete("sys", HELLO, budget=RunBudget(10_000, 1.0), max_tokens=20)
     assert response.text == "hi from grok" and calls["n"] == 2 and len(sleeps) == 1
+
+
+# --------------------------------------------------------------- rate limits (Groq free tier)
+
+
+def _groq_429(retry_after=None):
+    headers = {"retry-after": retry_after} if retry_after is not None else {}
+    return GroqProvider(
+        "k", "llama-3.3-70b-versatile", _client(lambda r: httpx.Response(429, headers=headers))
+    )
+
+
+def test_a_429_carries_the_retry_after_hint():
+    with pytest.raises(RateLimited) as caught:
+        _groq_429("7").complete("s", HELLO, 5, 5)
+    assert caught.value.retry_after_s == 7.0
+    with pytest.raises(RateLimited) as caught:
+        _groq_429("not-a-number").complete("s", HELLO, 5, 5)
+    assert caught.value.retry_after_s is None
+
+
+def test_rate_limits_that_never_clear_end_as_model_busy():
+    gw, sleeps = make(_groq_429("1"), max_retries=2)
+    with pytest.raises(ModelBusy):
+        gw.complete("sys", HELLO, budget=RunBudget(10_000, 1.0), max_tokens=20)
+    assert len(sleeps) == 2 and all(s >= 1.0 for s in sleeps)  # waited at least Retry-After
+
+
+def test_a_long_retry_after_gives_up_at_once_instead_of_making_someone_wait():
+    gw, sleeps = make(_groq_429("45"))
+    with pytest.raises(ModelBusy):
+        gw.complete("sys", HELLO, budget=RunBudget(10_000, 1.0), max_tokens=20)
+    assert sleeps == []
+
+
+def test_model_busy_is_still_an_llm_error():
+    """Callers that only know LLMError keep working."""
+    assert issubclass(ModelBusy, LLMError)

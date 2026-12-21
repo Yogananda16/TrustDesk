@@ -121,6 +121,9 @@ C, Ask examples and an honest "no language model connected" message.
   the synthetic data to add her staff row (optional, sign-in works without it).
 - xAI Grok provider: `TRUSTDESK_LLM_PROVIDER=xai`, key in `XAI_API_KEY` (or
   `GROK_API_KEY`), decision 0023. Compose now passes model settings and keys.
+- Groq (the demo key): `TRUSTDESK_LLM_PROVIDER=groq`,
+  `TRUSTDESK_LLM_MODEL=llama-3.3-70b-versatile`, `GROQ_API_KEY`. A rate limit
+  now ends in "busy, try again in a moment" (decision 0024).
 - Next on this branch: the front-end steps (one-screen Home, "My view" with
   masked fields, donor wording, Ask examples, Documents page). One PR at the end.
 - Donor fields not in the data yet: giving level, open pledges, per-channel

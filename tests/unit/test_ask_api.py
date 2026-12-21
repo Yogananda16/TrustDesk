@@ -8,13 +8,13 @@ import pytest
 from fastapi import status
 from fastapi.testclient import TestClient
 
-from backend.agents.ask import DECLINE, MODEL_DOWN, OVER_BUDGET
+from backend.agents.ask import DECLINE, MODEL_BUSY, MODEL_DOWN, OVER_BUDGET
 from backend.api.ask import MAX_QUESTION_CHARS, get_gateway
 from backend.auth.permissions import Role
 from backend.auth.tokens import issue_token
 from backend.core.config import Settings
 from backend.llm_gateway import FakeProvider, Gateway
-from backend.llm_gateway.providers import PermanentError
+from backend.llm_gateway.providers import PermanentError, RateLimited
 from backend.main import create_app
 
 SECRET = "test-secret-not-used-anywhere-else"
@@ -79,6 +79,14 @@ def test_a_model_outage_is_an_answer_not_a_server_error():
     assert response.status_code == status.HTTP_200_OK
     assert response.json()["answer"] == MODEL_DOWN
     assert "secret detail" not in response.text
+
+
+def test_a_rate_limit_is_a_friendly_answer_not_a_server_error():
+    response = post(client_for(RateLimited(2.0)))
+    assert response.status_code == status.HTTP_200_OK
+    body = response.json()
+    assert (body["status"], body["answer"]) == ("error", MODEL_BUSY)
+    assert "429" not in response.text and "Traceback" not in response.text
 
 
 def test_the_spend_cap_comes_from_settings():

@@ -34,7 +34,7 @@ from langgraph.graph import END, START, StateGraph
 from sqlalchemy import Engine
 
 from backend.auth.tokens import Principal
-from backend.llm_gateway import BudgetExceeded, Gateway, LLMError, Message, RunBudget
+from backend.llm_gateway import BudgetExceeded, Gateway, LLMError, Message, ModelBusy, RunBudget
 from backend.rag.answer import IDK, Answer, Citation, answer_question
 from backend.tools_mcp import (
     BadArguments,
@@ -58,6 +58,10 @@ NOT_AVAILABLE = "That information isn't available to your role."
 NO_ROWS = "I found no matching records that your role can see."
 BAD_LOOKUP = "I couldn't turn that into a valid lookup. Try naming the person, class year or event."
 MODEL_DOWN = "The assistant is unavailable right now. Please try again later."
+MODEL_BUSY = (
+    "The assistant is busy right now (the model provider's rate limit). "
+    "Please try again in a moment."
+)
 OVER_BUDGET = "This question needed more work than one answer is allowed. Try a narrower question."
 
 ROUTER_SYSTEM = (
@@ -272,6 +276,8 @@ def ask(graph, principal: Principal, question: str, budget: RunBudget) -> AgentA
         )
     except BudgetExceeded:
         return AgentAnswer("none", "error", OVER_BUDGET, reason="budget")
+    except ModelBusy:
+        return AgentAnswer("none", "error", MODEL_BUSY, reason="rate_limited")
     except LLMError:
         return AgentAnswer("none", "error", MODEL_DOWN, reason="model_unavailable")
     answer: AgentAnswer = final["answer"]

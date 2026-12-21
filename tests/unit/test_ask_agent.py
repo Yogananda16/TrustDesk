@@ -14,6 +14,7 @@ from backend.agents import AskDeps, ask, build_graph
 from backend.agents.ask import (
     BAD_LOOKUP,
     DECLINE,
+    MODEL_BUSY,
     MODEL_DOWN,
     NO_ROWS,
     NOT_AVAILABLE,
@@ -194,6 +195,14 @@ def test_a_model_outage_ends_in_a_fixed_reply():
     provider = FakeProvider(script=[PermanentError("HTTP 401")])
     answer, _ = run(provider)
     assert (answer.status, answer.text, answer.reason) == ("error", MODEL_DOWN, "model_unavailable")
+
+
+def test_a_rate_limit_ends_in_a_try_again_reply():
+    from backend.llm_gateway.providers import RateLimited
+
+    answer, _ = run(FakeProvider(script=[RateLimited(1.0)]))
+    assert (answer.status, answer.text, answer.reason) == ("error", MODEL_BUSY, "rate_limited")
+    assert "try again in a moment" in answer.text
 
 
 def test_the_spend_cap_stops_the_run():

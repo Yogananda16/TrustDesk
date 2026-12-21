@@ -11,4 +11,4 @@ to a model provider directly.
 Keys come only from environment variables (`ANTHROPIC_API_KEY`, `GROQ_API_KEY`,
 `XAI_API_KEY` or `GROK_API_KEY`). Choose the provider with
 `TRUSTDESK_LLM_PROVIDER` (`fake`, `anthropic`, `groq`, `xai`).
-Decisions: `docs/decisions/0012-model-wrapper.md`, `0023-xai-grok-provider.md`.
+Decisions: `docs/decisions/0012-model-wrapper.md`, `0023-xai-grok-provider.md`, `0024-groq-free-tier-and-rate-limits.md`.
