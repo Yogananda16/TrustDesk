@@ -1,2 +1,2 @@
 // The pages that exist, so the top bar links only to real ones.
-window.TRUSTDESK_PAGES = [];
+window.TRUSTDESK_PAGES = ["/app/ask.html"];

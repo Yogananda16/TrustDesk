@@ -60,3 +60,9 @@ def test_the_sign_in_page_is_served_and_needs_no_token():
     response = client_for("local").get("/app/")
     assert response.status_code == status.HTTP_200_OK
     assert "Sign in" in response.text
+
+
+def test_the_ask_page_is_served():
+    response = client_for("local").get("/app/ask.html")
+    assert response.status_code == status.HTTP_200_OK
+    assert 'id="question"' in response.text
