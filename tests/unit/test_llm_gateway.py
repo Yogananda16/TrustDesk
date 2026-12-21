@@ -15,11 +15,19 @@ from backend.llm_gateway import (
     Gateway,
     LLMError,
     Message,
+    ModelBusy,
     RunBudget,
     build_gateway,
 )
 from backend.llm_gateway.pricing import cost_usd
-from backend.llm_gateway.providers import AnthropicProvider, GroqProvider, TransientError
+from backend.llm_gateway.providers import (
+    AnthropicProvider,
+    GroqProvider,
+    PermanentError,
+    RateLimited,
+    TransientError,
+    XAIProvider,
+)
 
 HELLO = [Message("user", "hello there")]
 
@@ -185,3 +193,128 @@ def test_keys_come_from_the_environment_and_stay_out_of_repr(monkeypatch):
 def test_unknown_provider_is_rejected():
     with pytest.raises(LLMError, match="unknown"):
         build_gateway(Settings(llm_provider="nope"))
+
+
+# --------------------------------------------------------------- xAI (Grok)
+
+GROK = "grok-4.20-0309-non-reasoning"
+
+
+def _grok_reply(seen):
+    def handler(request):
+        seen["url"] = str(request.url)
+        seen["auth"] = request.headers["authorization"]
+        seen["body"] = request.read()
+        return httpx.Response(
+            200,
+            json={
+                "choices": [{"message": {"role": "assistant", "content": "hi from grok"}}],
+                "usage": {"prompt_tokens": 12, "completion_tokens": 4, "total_tokens": 16},
+            },
+        )
+
+    return handler
+
+
+def test_xai_request_and_response_shape():
+    seen = {}
+    out = XAIProvider("xai-1", GROK, _client(_grok_reply(seen))).complete("sys", HELLO, 50, 5)
+    assert (out.text, out.input_tokens, out.output_tokens) == ("hi from grok", 12, 4)
+    assert seen["url"] == "https://api.grok.com/v1/chat/completions"
+    assert seen["auth"] == "Bearer xai-1"
+    body = seen["body"].replace(b" ", b"")
+    assert b'"role":"system","content":"sys"' in body
+    assert f'"model":"{GROK}"'.encode() in body
+
+
+def test_xai_failures_map_to_retry_or_stop():
+    for code, error in ((429, TransientError), (503, TransientError), (401, PermanentError)):
+        provider = XAIProvider("k", GROK, _client(lambda r, c=code: httpx.Response(c)))
+        with pytest.raises(error):
+            provider.complete("s", HELLO, 5, 5)
+
+
+def test_xai_is_picked_from_settings_with_its_own_key_name(monkeypatch):
+    monkeypatch.delenv("GROK_API_KEY", raising=False)
+    monkeypatch.setenv("XAI_API_KEY", "xai-test-value")
+    s = Settings(llm_provider="xai", llm_model=GROK)
+    gw, _ = build_gateway(s)
+    assert (gw.provider.name, gw.provider.model) == ("xai", GROK)
+    assert "xai-test-value" not in repr(s)
+
+
+def test_grok_api_key_is_accepted_as_a_second_name(monkeypatch):
+    monkeypatch.delenv("XAI_API_KEY", raising=False)
+    monkeypatch.setenv("GROK_API_KEY", "grok-test-value")
+    assert Settings().xai_api_key.get_secret_value() == "grok-test-value"
+
+
+def test_the_xai_base_url_is_a_setting(monkeypatch):
+    monkeypatch.setenv("XAI_API_KEY", "k")
+    gw, _ = build_gateway(
+        Settings(llm_provider="xai", llm_model=GROK, xai_base_url="https://api.x.ai/v1/")
+    )
+    assert gw.provider._url == "https://api.x.ai/v1/chat/completions"
+
+
+def test_xai_without_a_key_fails_clearly(monkeypatch):
+    monkeypatch.delenv("XAI_API_KEY", raising=False)
+    monkeypatch.delenv("GROK_API_KEY", raising=False)
+    with pytest.raises(LLMError, match="XAI_API_KEY"):
+        build_gateway(Settings(llm_provider="xai", llm_model=GROK, _env_file=None))
+
+
+def test_a_grok_call_is_costed_from_the_checked_price_table():
+    assert cost_usd(GROK, 1_000_000, 1_000_000) == pytest.approx(3.75)
+
+
+def test_the_gateway_retries_a_grok_429_then_succeeds():
+    calls = {"n": 0}
+
+    def handler(request):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            return httpx.Response(429)
+        return _grok_reply({})(request)
+
+    gw, sleeps = make(XAIProvider("k", GROK, _client(handler)))
+    response = gw.complete("sys", HELLO, budget=RunBudget(10_000, 1.0), max_tokens=20)
+    assert response.text == "hi from grok" and calls["n"] == 2 and len(sleeps) == 1
+
+
+# --------------------------------------------------------------- rate limits (Groq free tier)
+
+
+def _groq_429(retry_after=None):
+    headers = {"retry-after": retry_after} if retry_after is not None else {}
+    return GroqProvider(
+        "k", "llama-3.3-70b-versatile", _client(lambda r: httpx.Response(429, headers=headers))
+    )
+
+
+def test_a_429_carries_the_retry_after_hint():
+    with pytest.raises(RateLimited) as caught:
+        _groq_429("7").complete("s", HELLO, 5, 5)
+    assert caught.value.retry_after_s == 7.0
+    with pytest.raises(RateLimited) as caught:
+        _groq_429("not-a-number").complete("s", HELLO, 5, 5)
+    assert caught.value.retry_after_s is None
+
+
+def test_rate_limits_that_never_clear_end_as_model_busy():
+    gw, sleeps = make(_groq_429("1"), max_retries=2)
+    with pytest.raises(ModelBusy):
+        gw.complete("sys", HELLO, budget=RunBudget(10_000, 1.0), max_tokens=20)
+    assert len(sleeps) == 2 and all(s >= 1.0 for s in sleeps)  # waited at least Retry-After
+
+
+def test_a_long_retry_after_gives_up_at_once_instead_of_making_someone_wait():
+    gw, sleeps = make(_groq_429("45"))
+    with pytest.raises(ModelBusy):
+        gw.complete("sys", HELLO, budget=RunBudget(10_000, 1.0), max_tokens=20)
+    assert sleeps == []
+
+
+def test_model_busy_is_still_an_llm_error():
+    """Callers that only know LLMError keep working."""
+    assert issubclass(ModelBusy, LLMError)

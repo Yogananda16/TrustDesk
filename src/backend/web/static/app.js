@@ -43,7 +43,7 @@ const PAGES = [
   ["/app/ask.html", "Ask", null, ""],
   ["/app/alumni.html", "Alumni and gifts", "alumni.read_basic", "Your role cannot read alumni records."],
   ["/app/duplicates.html", "Duplicates", "dedupe.propose", "Only gift officers and data stewards work on duplicates."],
-  ["/app/audit.html", "Audit log", "audit.read", "Only the administrator can read the audit log."],
+  ["/app/audit.html", "Audit log", "audit.read", "Only the director and the administrator can read the audit log."],
 ];
 
 export const ROLE_TITLE = {
@@ -51,6 +51,7 @@ export const ROLE_TITLE = {
   gift_officer: "Gift Officer",
   data_steward: "Data Steward",
   admin: "Administrator",
+  director: "Director",
 };
 
 // Fills <header class="bar"> (shown as the left sidebar) with the title, the pages,

@@ -21,7 +21,7 @@ def test_the_picker_lists_a_person_for_every_role():
         "gift_officer",
         "data_steward",
         "student_caller",
-        "admin",
+        "director",
     }
     assert len(body["people"]) == 4  # one per role; a gift officer proposes, a steward decides
 
@@ -52,7 +52,7 @@ def test_outside_local_the_picker_does_not_exist(environment):
 
 
 def test_no_secret_is_503_not_a_token():
-    response = client_for("local", secret=None).post("/auth/dev-login", json={"staff_id": 1})
+    response = client_for("local", secret=None).post("/auth/dev-login", json={"staff_id": 13})
     assert response.status_code == status.HTTP_503_SERVICE_UNAVAILABLE
 
 
@@ -78,3 +78,10 @@ def test_the_duplicates_page_is_served():
 
 def test_the_audit_page_is_served():
     assert client_for("local").get("/app/audit.html").status_code == status.HTTP_200_OK
+
+
+def test_the_director_signs_in_as_staff_13_and_the_admin_is_not_offered():
+    client = client_for("local")
+    login = client.post("/auth/dev-login", json={"staff_id": 13}).json()
+    assert login["role"] == "director"
+    assert client.post("/auth/dev-login", json={"staff_id": 1}).status_code == 404

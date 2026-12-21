@@ -8,10 +8,12 @@ Access is **deny by default**: a role has only the permissions written down for 
 | `gift_officer` | assigned to them only | contact details, gifts, events, public and staff documents | other officers' alumni, HR documents | No. May propose a merge when both records are theirs. |
 | `data_steward` | all | contact details, gifts, events, public and staff documents | HR documents | No. May propose merges, and approve or reject them, never their own. |
 | `admin` | all | all document tiers including HR, staff management, the audit log | **gift amounts** | No. Manages accounts only. |
+| `director` | all | everything: contact details, gifts, events, all document tiers including HR, the audit log | the staff account list | No. May not propose or decide merges. |
 
-Two choices worth noting:
+Three choices worth noting:
 
 - **Admins cannot see giving.** Running the system does not require knowing how much people gave. The admin role stands in for HR in this fictional office.
+- **The director sees everything and decides nothing.** She oversees the office, so she reads what every team reads, but she cannot propose or approve a merge ([decision 0022](../decisions/0022-director-role.md), [separation of duties](../learning/separation-of-duties.md)). She is the test person shown in the sign-in picker instead of the administrator.
 - **Nobody writes alumni data.** There is no write permission at all. A duplicate can only be *proposed* for merging, and a person approves it (Phase 5).
 
 ## How it is enforced

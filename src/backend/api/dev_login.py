@@ -18,14 +18,17 @@ from backend.auth.tokens import TokenError, check_secret, issue_token
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 # One test person per role, ids from the synthetic staff table
-# (1 admin, 2-3 data stewards, 4-8 gift officers, 9-12 student callers).
+# (1 admin, 2-3 data stewards, 4-8 gift officers, 9-12 student callers,
+# 13 director). The director replaces the administrator in the picker: she shows
+# the whole office read-only, which says more in a demo than account admin does.
+# The admin role still exists and is tested; it just has no test person here.
 # One person per role is enough: a gift officer proposes a merge and the steward
 # decides it, so nobody has to approve their own proposal.
 TEST_PEOPLE: list[tuple[int, Role, str]] = [
     (9, Role.STUDENT_CALLER, "Maya Chen"),
     (4, Role.GIFT_OFFICER, "Daniel Rivera"),
     (2, Role.DATA_STEWARD, "Priya Nair"),
-    (1, Role.ADMIN, "Samuel Okafor"),
+    (13, Role.DIRECTOR, "Elena Brooks"),
 ]
 
 

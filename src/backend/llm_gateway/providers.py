@@ -20,6 +20,23 @@ class PermanentError(Exception):
     """Not worth retrying: a bad key, a bad request, an unknown model."""
 
 
+class RateLimited(TransientError):
+    """HTTP 429. `retry_after_s` is the provider's own hint, when it sends one."""
+
+    def __init__(self, retry_after_s: float | None = None):
+        super().__init__("HTTP 429")
+        self.retry_after_s = retry_after_s
+
+
+def _retry_after(response: httpx.Response) -> float | None:
+    """The Retry-After header in seconds. The HTTP-date form is ignored."""
+    try:
+        value = float(response.headers.get("retry-after", ""))
+    except ValueError:
+        return None
+    return value if value >= 0 else None
+
+
 class Provider(Protocol):
     name: str
     model: str
@@ -34,7 +51,9 @@ def _raise_for_status(response: httpx.Response) -> None:
     if code < 400:
         return
     # Only the status code goes in the error, never the body: bodies can echo the prompt.
-    if code == 429 or code >= 500:
+    if code == 429:
+        raise RateLimited(_retry_after(response))
+    if code >= 500:
         raise TransientError(f"HTTP {code}")
     raise PermanentError(f"HTTP {code}")
 
@@ -75,21 +94,28 @@ class AnthropicProvider:
         return ProviderResult(text, usage["input_tokens"], usage["output_tokens"])
 
 
-class GroqProvider:
-    """Groq speaks the OpenAI chat format, so this also works for similar hosts."""
+class OpenAIChatProvider:
+    """Any host that speaks the OpenAI chat-completions format (Groq, xAI)."""
 
-    name = "groq"
-    URL = "https://api.groq.com/openai/v1/chat/completions"
+    name = "openai-compatible"
+    URL = ""
 
-    def __init__(self, api_key: str, model: str, client: httpx.Client | None = None):
+    def __init__(
+        self,
+        api_key: str,
+        model: str,
+        client: httpx.Client | None = None,
+        url: str | None = None,
+    ):
         self.model = model
         self._key = api_key
         self._client = client or httpx.Client()
+        self._url = url or self.URL
 
     def complete(self, system, messages, max_tokens, timeout_s) -> ProviderResult:
         data = _post(
             self._client,
-            self.URL,
+            self._url,
             {"Authorization": f"Bearer {self._key}"},
             {
                 "model": self.model,
@@ -105,6 +131,22 @@ class GroqProvider:
             usage["prompt_tokens"],
             usage["completion_tokens"],
         )
+
+
+class GroqProvider(OpenAIChatProvider):
+    name = "groq"
+    URL = "https://api.groq.com/openai/v1/chat/completions"
+
+
+class XAIProvider(OpenAIChatProvider):
+    """xAI's Grok models through their chat-completions endpoint (decision 0023).
+
+    The base URL is a setting because xAI has moved hosts before; the default is
+    the one their docs give today.
+    """
+
+    name = "xai"
+    URL = "https://api.grok.com/v1/chat/completions"
 
 
 class FakeProvider:

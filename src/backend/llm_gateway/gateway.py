@@ -15,7 +15,9 @@ from .providers import (
     GroqProvider,
     PermanentError,
     Provider,
+    RateLimited,
     TransientError,
+    XAIProvider,
 )
 from .types import LLMResponse, Message
 
@@ -24,6 +26,20 @@ log = logging.getLogger("trustdesk.llm")
 
 class LLMError(Exception):
     """The call failed for good (after retries, or because retrying cannot help)."""
+
+
+class ModelBusy(LLMError):
+    """The provider kept rate-limiting. Worth trying again later, not right now.
+
+    Free tiers (Groq's in particular) cap requests and tokens per minute, so
+    this is an expected answer, not an outage.
+    """
+
+
+# Longest the gateway will wait on a provider's Retry-After before giving up on
+# this question. A person is waiting on the page; a minute-long wait is worse
+# than "try again in a moment".
+MAX_RETRY_AFTER_S = 10.0
 
 
 class Gateway:
@@ -62,12 +78,17 @@ class Gateway:
                 self._log_failure(attempts, started, str(exc))
                 raise LLMError(f"{self.provider.name} refused the call: {exc}") from exc
             except TransientError as exc:
-                if attempts > self.max_retries:
+                hint = exc.retry_after_s if isinstance(exc, RateLimited) else None
+                too_long = hint is not None and hint > MAX_RETRY_AFTER_S
+                if attempts > self.max_retries or too_long:
                     self._log_failure(attempts, started, str(exc))
+                    if isinstance(exc, RateLimited):
+                        raise ModelBusy(f"{self.provider.name} is rate-limiting") from exc
                     raise LLMError(f"{self.provider.name} failed after {attempts} tries") from exc
-                # Exponential backoff with jitter: 0.5s, 1s, 2s ... each plus up to 25%.
-                delay = self.backoff_base_s * 2 ** (attempts - 1)
-                self._sleep(delay * (1 + random.random() * 0.25))
+                # Exponential backoff with jitter: 0.5s, 1s, 2s ... each plus up to 25%,
+                # or the provider's own Retry-After when that is longer.
+                delay = self.backoff_base_s * 2 ** (attempts - 1) * (1 + random.random() * 0.25)
+                self._sleep(max(delay, hint or 0.0))
 
         cost = cost_usd(self.provider.model, result.input_tokens, result.output_tokens)
         budget.record(result.input_tokens + result.output_tokens, cost)
@@ -120,6 +141,12 @@ def build_gateway(settings: Settings) -> tuple[Gateway, RunBudget]:
         if key is None:
             raise LLMError("GROQ_API_KEY is not set")
         provider = GroqProvider(key.get_secret_value(), settings.llm_model)
+    elif name == "xai":
+        key = settings.xai_api_key
+        if key is None:
+            raise LLMError("XAI_API_KEY is not set")
+        url = settings.xai_base_url.rstrip("/") + "/chat/completions"
+        provider = XAIProvider(key.get_secret_value(), settings.llm_model, url=url)
     else:
         raise LLMError(f"unknown TRUSTDESK_LLM_PROVIDER: {name!r}")
     gateway = Gateway(

@@ -199,6 +199,18 @@ def _make_staff(rng: random.Random, fake: Faker) -> list[dict]:
                     "is_active": True,
                 }
             )
+    # The director is written out by hand and appended last, so adding her uses
+    # no random numbers and every other generated row stays exactly as it was
+    # (the golden question set depends on them). Decision 0022.
+    staff.append(
+        {
+            "id": len(staff) + 1,
+            "email": f"elena.brooks.{len(staff) + 1}@staff.example.org",
+            "full_name": "Elena Brooks",
+            "role": "director",
+            "is_active": True,
+        }
+    )
     return staff
 
 

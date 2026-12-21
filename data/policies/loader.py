@@ -10,11 +10,11 @@ POLICY_DIR = Path(__file__).parent
 REQUIRED_FIELDS = ("id", "title", "tier", "source_name", "source_url", "retrieved")
 
 # Draft: which roles may read which tier. Phase 2 will enforce this in the database.
-# "admin" stands in for HR in this fictional office.
+# "admin" stands in for HR in this fictional office; the director reads every tier.
 TIER_ROLES = {
-    "public": ["student_caller", "gift_officer", "data_steward", "admin"],
-    "staff": ["gift_officer", "data_steward", "admin"],
-    "hr_only": ["admin"],
+    "public": ["student_caller", "gift_officer", "data_steward", "admin", "director"],
+    "staff": ["gift_officer", "data_steward", "admin", "director"],
+    "hr_only": ["admin", "director"],
 }
 
 

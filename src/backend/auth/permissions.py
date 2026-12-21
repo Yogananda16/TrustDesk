@@ -20,6 +20,7 @@ class Role(StrEnum):
     GIFT_OFFICER = "gift_officer"
     DATA_STEWARD = "data_steward"
     ADMIN = "admin"
+    DIRECTOR = "director"
 
 
 class Permission(StrEnum):
@@ -106,6 +107,23 @@ ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
             Permission.AUDIT_READ,
         }
     ),
+    # The director oversees the office, so she reads everything: every alumni
+    # record with contact details, all giving, events, every document tier, and
+    # the audit log. She changes nothing: no duplicate proposals or decisions, and
+    # no account management. Seeing everything and deciding nothing keeps one
+    # person from both reviewing and acting on the same data (decision 0022).
+    Role.DIRECTOR: frozenset(
+        {
+            Permission.ALUMNI_READ_BASIC,
+            Permission.ALUMNI_READ_CONTACT,
+            Permission.GIFT_READ,
+            Permission.EVENT_READ,
+            Permission.DOCUMENT_READ_PUBLIC,
+            Permission.DOCUMENT_READ_STAFF,
+            Permission.DOCUMENT_READ_HR,
+            Permission.AUDIT_READ,
+        }
+    ),
 }
 
 ROLE_ROW_SCOPE: dict[Role, RowScope] = {
@@ -113,6 +131,7 @@ ROLE_ROW_SCOPE: dict[Role, RowScope] = {
     Role.GIFT_OFFICER: RowScope.ASSIGNED_ONLY,
     Role.DATA_STEWARD: RowScope.ALL,
     Role.ADMIN: RowScope.ALL,
+    Role.DIRECTOR: RowScope.ALL,
 }
 
 # Which permission a document tier needs. `data/policies/` holds the documents and
