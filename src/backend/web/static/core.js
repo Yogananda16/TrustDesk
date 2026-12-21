@@ -15,6 +15,15 @@ export function session() {
   try { return JSON.parse(sessionStorage.getItem(SESSION_KEY)); } catch { return null; }
 }
 export function saveSession(value) { sessionStorage.setItem(SESSION_KEY, JSON.stringify(value)); }
+// One-time hints (the assistant bubble, its first opening) are remembered per sign-in,
+// so signing in again, as anyone, shows them again.
+export const seen = (key) => Boolean(session()?.seen?.[key]);
+export function markSeen(key) {
+  const s = session();
+  if (!s) return;
+  s.seen = { ...(s.seen ?? {}), [key]: true };
+  saveSession(s);
+}
 export function can(permission) { return (session()?.permissions ?? []).includes(permission); }
 
 // The "Try these 4 things" list ticks itself off as the visitor does them.
