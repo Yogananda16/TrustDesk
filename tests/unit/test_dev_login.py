@@ -59,7 +59,7 @@ def test_no_secret_is_503_not_a_token():
 def test_the_app_is_one_page_served_without_a_token():
     response = client_for("local").get("/app/")
     assert response.status_code == status.HTTP_200_OK
-    assert 'src="/app/main.js"' in response.text
+    assert 'src="/app/main.js?v=2"' in response.text
 
 
 @pytest.mark.parametrize(

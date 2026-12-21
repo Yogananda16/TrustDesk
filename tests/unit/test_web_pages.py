@@ -46,3 +46,9 @@ def test_sentences_on_screen_use_plain_words():
             r'"([A-Z][^"\n]* [^"\n]*)"|`([A-Z][^`]* [^`]*)`', script.read_text()
         ):
             assert not WORDS_KEPT_OFF_SCREEN.search(a + b), (script.name, a + b)
+
+
+def test_pages_tell_the_browser_to_check_for_a_newer_copy():
+    # Otherwise a browser can pair new HTML with a stylesheet from an older version.
+    for path in ("/app/", "/app/app.css", "/app/main.js"):
+        assert client.get(path).headers["cache-control"] == "no-cache", path
