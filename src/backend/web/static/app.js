@@ -44,13 +44,16 @@ const PAGES = [
   ["/app/audit.html", "Audit log"],
 ];
 
-// Fills <header class="bar"> with the title, links and who is signed in.
-// Only pages that exist are linked, so the bar grows as pages are added.
+// Fills <header class="bar"> with the title, a Home link, the pages, and who is
+// signed in. Only pages that exist are linked, so the bar grows as pages are added.
 export function renderBar(current) {
   const bar = document.querySelector("header.bar");
   const s = session();
-  bar.replaceChildren(el("span", { class: "brand" }, "TrustDesk"));
+  bar.replaceChildren(el("a", { class: "brand", href: "/app/" }, "TrustDesk"));
   const nav = el("nav");
+  const home = el("a", { href: "/app/" }, "Home");
+  if (current === "/app/") home.setAttribute("aria-current", "page");
+  nav.append(home);
   for (const [href, label] of PAGES) {
     if (!window.TRUSTDESK_PAGES?.includes(href)) continue;
     const a = el("a", { href }, label);
@@ -59,8 +62,11 @@ export function renderBar(current) {
   }
   bar.append(nav);
   if (s) {
+    const role = s.role.replaceAll("_", " ");
+    const who = el("span", { class: "who" }, "Signed in as ", el("strong", {}, s.label), ` (${role}) `);
+    who.append(el("a", { href: "/app/" }, "Switch person"));
     const out = el("button", { class: "secondary", type: "button" }, "Sign out");
     out.addEventListener("click", signOut);
-    bar.append(el("span", { class: "who" }, `${s.label} · ${s.role}`), out);
+    bar.append(who, out);
   }
 }

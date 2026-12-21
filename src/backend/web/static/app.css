@@ -19,11 +19,12 @@ body {
 }
 h1, h2, h3 { font-family: Baskerville, "Baskerville Old Face", Georgia, serif; color: var(--yale-blue); font-weight: 600; }
 header.bar { background: var(--yale-blue); color: #fff; padding: 0.75rem 1.5rem; display: flex; gap: 1.5rem; align-items: center; flex-wrap: wrap; }
-header.bar .brand { font-family: Baskerville, Georgia, serif; font-size: 1.4rem; letter-spacing: 0.02em; }
+header.bar .brand { color: #fff; text-decoration: none; font-family: Baskerville, Georgia, serif; font-size: 1.4rem; letter-spacing: 0.02em; }
 header.bar nav { display: flex; gap: 1rem; flex: 1; }
 header.bar a { color: #fff; text-decoration: none; opacity: 0.85; }
 header.bar a:hover, header.bar a[aria-current="page"] { opacity: 1; text-decoration: underline; }
 header.bar .who { font-size: 0.9rem; }
+header.bar .who a { text-decoration: underline; margin-left: 0.25rem; }
 header.bar button { margin-left: 0.75rem; }
 main { max-width: 60rem; margin: 1.5rem auto; padding: 0 1.5rem; }
 a { color: var(--bright-blue); }
