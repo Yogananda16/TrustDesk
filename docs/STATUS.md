@@ -1,6 +1,6 @@
 # Status
 
-Last updated: 2026-12-21 (demo access code). Update this after each task.
+Last updated: 2026-12-21 (README rewrite; screenshots in docs/img/). Update this after each task.
 
 ## Done
 
