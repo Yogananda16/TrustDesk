@@ -21,7 +21,7 @@ from backend.core.config import get_settings
 from backend.db.session import create_db_engine
 from backend.llm_gateway import build_gateway
 from backend.rag.answer import answer_question, is_confident
-from backend.rag.embeddings import HashingEmbedder
+from backend.rag.embeddings import default_embedder
 from backend.rag.retrieval import retrieve
 
 
@@ -39,7 +39,7 @@ def main() -> None:
     engine = create_db_engine(settings.database_url)
     principal = Principal(staff_id=args.staff_id, role=Role(args.role))
 
-    hits = retrieve(engine, principal, args.question, HashingEmbedder())
+    hits = retrieve(engine, principal, args.question, default_embedder())
     print(f"Asking as {args.role}. Retrieved {len(hits)} chunks:")
     for h in hits:
         print(

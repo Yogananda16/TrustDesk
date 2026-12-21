@@ -1,6 +1,6 @@
 # How RAG works in TrustDesk
 
-This is the full description of the policy-question part of TrustDesk: what I built, why I built it this way, how I tested it, and where it falls short. The README only has a short summary. The reasons behind each choice are in decisions [0013](decisions/0013-chunks-and-local-embeddings.md) and [0014](decisions/0014-role-filtered-retrieval-and-abstaining.md).
+This is the full description of the policy-question part of TrustDesk: what I built, why I built it this way, how I tested it, and where it falls short. The README only has a short summary. The reasons behind each choice are in decisions [0013](decisions/0013-chunks-and-local-embeddings.md) [0014](decisions/0014-role-filtered-retrieval-and-abstaining.md), and [0017](decisions/0017-bge-local-embedder.md).
 
 ## 1. What RAG is, and why it fits here
 
@@ -49,7 +49,7 @@ Everything in this part of the project is built around that third point. Retriev
 |---|---|---|
 | PostgreSQL + pgvector | Storing chunks, vector search, full-text keyword search, and the role filter | One database for everything, so there is one place where access rules live. No second vector store to secure. |
 | Row-level security | Hiding chunks a role may not read | The database enforces it before any ranking, so a bug in Python cannot widen access. |
-| Python (hashing embedder) | Embeddings | Free, offline, deterministic. See section 4. |
+| fastembed, `BAAI/bge-small-en-v1.5` | Embeddings | Free, runs locally, understands paraphrases. See section 4. |
 | The model gateway | The one call that writes the answer | Retries, a hard spend cap, and a fake provider so tests never need a key or network. |
 | pytest, GitHub Actions | Tests and CI | Security and score tests run against a real Postgres in CI. |
 
@@ -59,17 +59,13 @@ No RAG framework (LangChain, LlamaIndex) is used. The pipeline is about 500 line
 
 An embedding is a list of numbers that stands for a text, so that similar texts get similar lists. Search compares the question's list with each chunk's list.
 
-**What I use:** a hashing embedder with 256 numbers per chunk. Each word, and each pair of neighbouring words, is hashed to one of 256 slots and counted (with a random-looking plus or minus sign so unrelated words that share a slot tend to cancel). The list is then scaled to length 1. It is about 40 lines of Python.
+**What I use:** `BAAI/bge-small-en-v1.5`, a small learned model that gives 384 numbers per text. It runs on the CPU through `fastembed`. It is downloaded once (under 150 MB); after that no network is needed and no text leaves the machine.
 
-**Why not a learned model or an API:**
+**Why this and not an API:** it costs nothing, needs no key, and keeps questions on the machine. It matches meaning, so "fired" and "terminating" come out related, which the earlier word-hashing embedder could not do.
 
-- It costs nothing and needs no key, no download, and no network.
-- It is deterministic, so CI and a laptop give identical results, and the committed test scores stay stable.
-- With 29 chunks, a larger model would add a dependency and a cost without a measurable gain I could show yet.
+**What it costs:** a model file and a runtime to install, and a few seconds to load in each new process. Its similarity scores are all high, so the abstain floor in section 7 only makes sense for this model.
 
-**What it cannot do:** it matches shared words, not meaning. "Fired" and "terminated" look unrelated to it. That is a real weakness, and it is why the system also runs a keyword search and why a few golden questions are missed (section 9).
-
-**The swap point:** the embedder sits behind a small interface, `Embedder`, with a `dim` and an `embed(text)` method. Replacing it with a learned local model or a hosted API means writing one class and passing it in. It also means changing the column size in a migration and running ingest again, because vectors from two different embedders cannot be compared.
+**The swap point:** the embedder sits behind a small interface, `Embedder`, with a `dim` and an `embed(text)` method. Changing the model means writing one class, a migration if the size changes, running ingest again (vectors from two models cannot be compared), and retuning the floor.
 
 ## 5. Chunking
 
@@ -104,7 +100,7 @@ The same tier rules exist as a Python table (used by the data loader) and as the
 Weak retrieval is the commonest cause of a confident, wrong answer. So before the model is called, the system checks the best passages:
 
 - **Coverage:** what share of the question's distinctive words appear in the best passage, each word weighted by how rare it is among the chunks **this caller can read**. Answer if coverage is at least 0.35.
-- **Vector similarity:** or answer if the best chunk's similarity is at least 0.30.
+- **Vector similarity:** or answer if the best chunk's similarity is at least 0.71.
 
 If neither holds, the model is not called at all and the answer is a fixed "I don't know". That is cheaper as well as safer.
 
@@ -152,8 +148,8 @@ Run it with `python -m backend.rag.scoring`. For one question by hand, `python s
 | Measure | Result |
 |---|---|
 | Right document retrieved (answerable) | 25 of 25 |
-| Every needed phrase in the retrieved text | 22 of 25 |
-| Answered rather than abstained | 23 of 25 |
+| Every needed phrase in the retrieved text | 25 of 25 |
+| Answered rather than abstained | 25 of 25 |
 | Must-abstain questions that abstained | 7 of 7 |
 | Chunks from a forbidden document returned | 0 |
 | Leaks across 400 role and question pairs | 0 |
@@ -162,18 +158,15 @@ Run it with `python -m backend.rag.scoring`. For one question by hand, `python s
 
 ### Known misses
 
-- **Q066 and Q069** are answerable but the system abstains. The question and the document use different words, and the hashing embedder cannot bridge them.
-- **Q080** is a "the documents do not say" question. Retrieval does not bring back the passage that states the gap, for the same word-matching reason.
-
-I left these in the open instead of tuning until they passed.
+The golden set no longer has any at this level. Outside it, "Can I phone alumni late in the evening?" abstains although the documents cover it, and "How should I format a donor's mailing address?" is answered although they do not. Decision 0017 has the comparison with the earlier embedder.
 
 ### The caveat that matters most
 
-**The abstain thresholds (0.35 and 0.30) were chosen while looking at these same questions.** With about 30 document questions, that is a real risk of fitting the test. The scores show the method works on this set; they do not show it will on new documents or on paraphrased questions. A held-out set of questions I have not tuned on is planned for the evals phase.
+**The abstain thresholds (0.35 and 0.71) were chosen while looking at these same questions.** With about 30 document questions, that is a real risk of fitting the test. The scores show the method works on this set; they do not show it will on new documents or on paraphrased questions. A held-out set of questions I have not tuned on is planned for the evals phase.
 
 ## 10. Limits
 
-- **The embedder matches words, not meaning,** and the abstain rule is also word-based. A paraphrased question can look weak, and a lookalike question can look strong.
+- **The abstain rule is only a threshold.** Half of it is word-based, and the similarity half has a thin margin (decision 0017). A paraphrased question can look weak, and a lookalike question can look strong.
 - **Scores measure retrieval and the abstain rule, not the wording of a model's reply.** A model can still misread a correctly retrieved passage. Scoring replies is planned for the evals phase.
 - **Tiny corpus.** 29 chunks from a small set of documents. Nothing here says how it behaves at thousands of chunks. Word rarity is recomputed from every readable chunk on each question, which would need caching at that size.
 - **Prompt injection has one layer of defence** (passages are labelled as reference text), not tested adversarially yet.

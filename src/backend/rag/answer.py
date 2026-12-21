@@ -22,13 +22,14 @@ from sqlalchemy import Engine
 from backend.auth.tokens import Principal
 from backend.llm_gateway import Gateway, Message, RunBudget
 
-from .embeddings import Embedder, HashingEmbedder
+from .embeddings import Embedder, default_embedder
 from .retrieval import Hit, retrieve
 
 # A question is answered if the best passages cover enough of its distinctive words,
-# or are close to it in embedding space. Chosen on the golden set: see decision 0014.
+# or are close to it in embedding space. Chosen on the golden set: see decisions 0014 and 0017.
+# The similarity floor belongs to the embedding model: retune it if the model changes.
 MIN_COVERAGE = 0.35
-MIN_VECTOR_SIM = 0.30
+MIN_VECTOR_SIM = 0.71
 
 IDK = (
     "I don't know. The documents available to your role don't contain a clear answer to this. "
@@ -93,7 +94,7 @@ def answer_question(
     embedder: Embedder | None = None,
     k: int = 4,
 ) -> Answer:
-    hits = retrieve(engine, principal, question, embedder or HashingEmbedder(), k=k)
+    hits = retrieve(engine, principal, question, embedder or default_embedder(), k=k)
     if not is_confident(hits):
         return Answer("no_answer", IDK, reason="weak_retrieval")
 

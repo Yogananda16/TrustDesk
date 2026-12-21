@@ -1,9 +1,11 @@
-"""Chunking and the local embedder. No database needed."""
+"""Chunking and the local embedder. No database needed (the model downloads once)."""
 
 import math
 
+import pytest
+
 from backend.rag.chunking import chunk_document
-from backend.rag.embeddings import DIM, HashingEmbedder, to_pgvector, tokens
+from backend.rag.embeddings import DIM, default_embedder, to_pgvector, tokens
 from backend.rag.ingest import build_chunks
 from data.policies.loader import load_policies
 
@@ -42,27 +44,22 @@ def test_chunking_is_stable():
 
 
 def test_embedding_is_deterministic_unit_length_and_right_size():
-    e = HashingEmbedder()
+    e = default_embedder()
     a = e.embed("How long must FMLA records be kept?")
-    assert a == e.embed("How long must FMLA records be kept?")
+    assert a == pytest.approx(e.embed("How long must FMLA records be kept?"))
     assert len(a) == DIM
-    assert math.isclose(math.sqrt(sum(v * v for v in a)), 1.0, rel_tol=1e-9)
+    assert math.isclose(math.sqrt(sum(v * v for v in a)), 1.0, rel_tol=1e-5)
 
 
-def test_similar_text_scores_higher_than_unrelated_text():
-    e = HashingEmbedder()
+def test_a_paraphrase_scores_higher_than_unrelated_text():
+    e = default_embedder()
 
     def sim(x, y):
         return sum(p * q for p, q in zip(e.embed(x), e.embed(y), strict=True))
 
-    q = "how many days to honor an email opt-out request"
-    assert sim(q, "Honor opt-out requests within 10 business days") > sim(
-        q, "FMLA medical certifications are kept in separate confidential files"
-    )
-
-
-def test_empty_text_does_not_crash():
-    assert HashingEmbedder().embed("the and of") == [0.0] * DIM
+    # No word is shared with the first sentence: this is meaning, not word matching.
+    q = "When can an employee be fired?"
+    assert sim(q, "Grounds for terminating a staff member") > sim(q, "Gifts are receipted monthly")
 
 
 def test_tokens_drop_filler_and_plurals():

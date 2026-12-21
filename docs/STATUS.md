@@ -11,11 +11,18 @@ Last updated: 2026-12-20. Update this after each task.
 - Phase 4, first part: the Ask agent as a fixed LangGraph graph
   (PR #20, decision 0015), usable through `scripts/ask_agent.py`.
 - Phase 4: `POST /ask` (decision 0016).
+- Embedder upgrade: local BGE model, migration 0005 (decision 0017). After
+  upgrading a database, run `python -m backend.rag.ingest` again.
 
 ## Next
 
-Phase 4 is still in progress. The remaining scope is not written down, so
-agree it, or close the phase, before starting more. Then Phase 5, dedupe with human approval.
+**Phase 5, duplicate cleanup with human approval**, one PR each: matcher,
+proposals table, API, close out. Agreed:
+
+- Approval only records the decision; nothing writes alumni data.
+- A steward cannot approve their own proposal.
+- The Ask agent stays read-only.
+- Frontend and LLM judging are out of scope.
 
 ## Open issues
 
@@ -23,7 +30,8 @@ agree it, or close the phase, before starting more. Then Phase 5, dedupe with hu
   gifts is not possible yet (decision 0015).
 - Real-model routing and tool picking are unmeasured; so is answer wording.
 - Prompt injection has one layer of defence and no adversarial tests.
-- Abstain thresholds were tuned on the golden set; no held-out set yet.
+- Abstain thresholds were tuned on the golden set; no held-out set yet. The
+  similarity floor has a thin margin (decision 0017).
 - Gateway model prices are estimates.
 - `/ask` has no rate limit; the spend cap is per question.
 - `docker/compose.yml` does not pass the token secret or model settings to the

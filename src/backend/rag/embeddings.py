@@ -1,22 +1,21 @@
-"""Embeddings that cost nothing and need no download.
+"""Embeddings from a small local model, and the word splitter keyword search uses.
 
 An embedding is a list of numbers that stands for a text, so that similar texts
-get similar lists. This one is a *hashing* embedding: each word (and each pair
-of neighbouring words) is hashed to one of DIM slots and counted, then the list
-is scaled to length 1. It is deterministic, offline, and tiny, which suits CI
-and a laptop. It matches shared words, not meaning, so "terminate" and "fired"
-are unrelated to it. The keyword half of hybrid search covers exact terms, and
-a learned local model can replace this class later without changing callers.
+get similar lists. The model is BAAI/bge-small-en-v1.5, run on the CPU through
+fastembed: free, and no text leaves the machine. It is downloaded once (under
+150 MB) and then read from disk. See decision 0017.
 """
 
 from __future__ import annotations
 
-import hashlib
-import math
+import os
 import re
+from functools import lru_cache
+from pathlib import Path
 from typing import Protocol
 
-DIM = 256
+MODEL_NAME = "BAAI/bge-small-en-v1.5"
+DIM = 384
 
 _WORD = re.compile(r"[a-z0-9$]+")
 _STOP = frozenset(
@@ -44,25 +43,25 @@ def tokens(text: str) -> list[str]:
     return out
 
 
-def _slot(feature: str) -> tuple[int, float]:
-    digest = hashlib.blake2b(feature.encode(), digest_size=8).digest()
-    value = int.from_bytes(digest, "big")
-    # One bit picks the sign, so two unrelated words that share a slot tend to cancel.
-    return value % DIM, 1.0 if (value >> 40) & 1 else -1.0
-
-
-class HashingEmbedder:
+class FastEmbedEmbedder:
     dim = DIM
 
+    def __init__(self) -> None:
+        # Imported here so that code which only needs tokens() does not load the runtime.
+        from fastembed import TextEmbedding
+
+        # fastembed's own default is the temp folder, which gets cleaned out.
+        cache = os.environ.get("FASTEMBED_CACHE_PATH") or str(Path.home() / ".cache" / "fastembed")
+        self._model = TextEmbedding(MODEL_NAME, cache_dir=cache)
+
     def embed(self, text: str) -> list[float]:
-        words = tokens(text)
-        features = words + [f"{a} {b}" for a, b in zip(words, words[1:], strict=False)]
-        vector = [0.0] * DIM
-        for feature in features:
-            slot, sign = _slot(feature)
-            vector[slot] += sign
-        norm = math.sqrt(sum(v * v for v in vector))
-        return [v / norm for v in vector] if norm else vector
+        return next(iter(self._model.embed([text]))).tolist()
+
+
+@lru_cache(maxsize=1)
+def default_embedder() -> Embedder:
+    """One loaded model per process: loading takes far longer than embedding a text."""
+    return FastEmbedEmbedder()
 
 
 def to_pgvector(vector: list[float]) -> str:

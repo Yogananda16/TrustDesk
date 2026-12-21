@@ -28,7 +28,7 @@ from backend.auth.tokens import Principal
 from data.policies.loader import TIER_ROLES, load_policies
 
 from .answer import is_confident
-from .embeddings import Embedder, HashingEmbedder
+from .embeddings import Embedder, default_embedder
 from .retrieval import retrieve
 
 GOLDEN = Path(__file__).parents[3] / "data" / "golden" / "questions.jsonl"
@@ -48,7 +48,7 @@ def _must_abstain(q: dict) -> bool:
 
 
 def score(engine: Engine, embedder: Embedder | None = None, k: int = 4) -> dict:
-    embedder = embedder or HashingEmbedder()
+    embedder = embedder or default_embedder()
     tier_of = {d.id: d.tier for d in load_policies()}
     results: dict = {"answerable": [], "must_abstain": [], "leaks": []}
 
