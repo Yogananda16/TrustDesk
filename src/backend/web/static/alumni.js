@@ -1,8 +1,9 @@
 // Alumni and donors: a searchable list, and one person's profile with tabs.
 import { STAFF_NAME, api, avatar, can, date, el, friendlyError, isRestricted, loading, money, notPermitted, num, LEVEL } from "/app/core.js";
 
-const STATUS = { active: ["ok", "Active"], deceased: ["", "Deceased"], inactive: ["warn", "Inactive"] };
-const statusTag = (s) => { const [k, t] = STATUS[s] ?? ["", s ? s[0].toUpperCase() + s.slice(1) : "–"]; return el("span", { class: `tag ${k}` }, t); };
+const STATUS = { active: ["ok", "Active"], deceased: ["", "Deceased"], inactive: ["warn", "Inactive"], do_not_contact: ["bad", "Do not contact"] };
+const plain = (s) => (s ? s[0].toUpperCase() + s.slice(1).replaceAll("_", " ") : "–");
+const statusTag = (s) => { const [k, t] = STATUS[s] ?? ["", plain(s)]; return el("span", { class: `tag ${k}` }, t); };
 const levelTag = (l) => el("span", { class: `tag ${l === "major" ? "blue" : l === "prospect" ? "" : "ok"}` }, LEVEL[l] ?? l);
 // A closed field shows just the red cross; the column header spells out "Not permitted".
 const cell = (v, show) => (isRestricted(v)
@@ -71,7 +72,7 @@ export async function renderAlumni(page, portfolio) {
     prev.addEventListener("click", () => { state.page--; load(); });
     next.addEventListener("click", () => { state.page++; load(); });
     results.replaceChildren(
-      el("div", { class: "tablewrap" }, el("table", {}, el("thead", {}, el("tr", {}, ...head.map((h, i) => {
+      el("div", { class: "tablewrap" }, el("table", { class: "list" }, el("thead", {}, el("tr", {}, ...head.map((h, i) => {
         const closed = i >= 3 && isRestricted(items[0][["location", "giving_level", "lifetime_cents", "last_gift_date"][i - 3]]);
         return el("th", {}, h, closed ? el("small", { class: "np", style: "display:block;font-size:.7rem" }, "Not permitted") : null);
       }))), el("tbody", {}, ...body))),
