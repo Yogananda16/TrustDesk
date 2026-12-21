@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TrustDesk: sign in</title>
+  <link rel="stylesheet" href="/app/app.css">
+</head>
+<body>
+  <header class="bar"></header>
+  <main>
+    <h1>Sign in</h1>
+    <p>Pick a test person. Each role sees different things, and the server decides what, not this page.</p>
+    <div id="notice"></div>
+    <div id="people" class="people" aria-live="polite"></div>
+    <p class="muted">All data here is synthetic. This picker exists only when the server runs locally.</p>
+  </main>
+  <script type="module" src="/app/pages.js"></script>
+  <script type="module" src="/app/sign-in.js"></script>
+</body>
+</html>
