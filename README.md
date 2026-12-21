@@ -25,7 +25,7 @@ The design is planned as small, testable layers. Only the first two are built so
 1. **API:** FastAPI backend.
 2. **Database:** PostgreSQL with pgvector. Row-level security enforces roles in the database itself (Phase 2).
 3. **Tools:** read-only MCP tools the assistant can call (Phase 2).
-4. **Retrieval:** search over policy documents, filtered by the user's role before the model sees anything, with source citations (Phase 3).
+4. **Retrieval (RAG):** search over policy documents, filtered by the user's role inside the database before anything is ranked, with source citations or "I don't know" (Phase 3). It uses free local embeddings and merges vector and keyword search. Full design, tests, scores, and limits: [docs/rag.md](docs/rag.md).
 5. **Ask agent:** a LangGraph agent that plans, calls tools, and answers with citations (Phase 4).
 6. **Human approval:** a dedupe workflow that proposes record merges and waits for a person to approve (Phase 5).
 7. **Quality:** evals on a 100-question golden set, tracing, and a CI quality gate (Phase 6).
