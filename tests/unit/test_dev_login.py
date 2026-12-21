@@ -23,7 +23,7 @@ def test_the_picker_lists_a_person_for_every_role():
         "student_caller",
         "admin",
     }
-    assert sum(p["role"] == "data_steward" for p in body["people"]) == 2
+    assert len(body["people"]) == 4  # one per role; a gift officer proposes, a steward decides
 
 
 def test_a_picked_person_gets_a_token_the_server_accepts():
@@ -59,7 +59,7 @@ def test_no_secret_is_503_not_a_token():
 def test_the_sign_in_page_is_served_and_needs_no_token():
     response = client_for("local").get("/app/")
     assert response.status_code == status.HTTP_200_OK
-    assert "Sign in" in response.text
+    assert "Get started" in response.text
 
 
 def test_the_ask_page_is_served():
