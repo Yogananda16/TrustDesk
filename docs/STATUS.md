@@ -1,0 +1,51 @@
+# Status
+
+Last updated: 2026-12-20. Update this after each task.
+
+## Done
+
+- Phases 0-2: setup and CI, schema and synthetic data, roles, row-level
+  security, read-only tools with an audit log.
+- Phase 3: model gateway, chunking and embeddings, role-filtered retrieval
+  with citations and abstaining (decisions 0012-0014, [rag.md](rag.md)).
+- Phase 4, first part: the Ask agent as a fixed LangGraph graph
+  (PR #20, decision 0015), usable through `scripts/ask_agent.py`.
+- Phase 4: `POST /ask` (decision 0016).
+
+## Next
+
+Phase 4 is still in progress. The remaining scope is not written down, so
+agree it, or close the phase, before starting more. Then Phase 5, dedupe with human approval.
+
+## Open issues
+
+- One tool call per question, so a lookup by name followed by that donor's
+  gifts is not possible yet (decision 0015).
+- Real-model routing and tool picking are unmeasured; so is answer wording.
+- Prompt injection has one layer of defence and no adversarial tests.
+- Abstain thresholds were tuned on the golden set; no held-out set yet.
+- Gateway model prices are estimates.
+- `/ask` has no rate limit; the spend cap is per question.
+- `docker/compose.yml` does not pass the token secret or model settings to the
+  backend container, so signed-in requests fail there. Run `uvicorn` locally.
+
+The evaluation items are planned for Phase 6.
+
+## Commands
+
+PowerShell, from the repo root, virtual environment active.
+
+```powershell
+pip install -e ".[dev]"
+docker compose --env-file .env -f docker/compose.yml up --build
+alembic -c src/backend/db/alembic.ini upgrade head
+python -m data.generators --load
+python scripts\ask_agent.py --role gift_officer --staff-id 4 "Find alumni with last name Smith"
+ruff check .
+ruff format --check .
+pytest
+```
+
+The agent needs a real model provider; the default fake model declines every
+question. Database tests run only when `TRUSTDESK_TEST_DATABASE_URL` is set.
+More in [README.md](../README.md) and [manual-testing.md](manual-testing.md).

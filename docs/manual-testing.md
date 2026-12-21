@@ -363,3 +363,47 @@ with the same chunk citations as `ask_policies.py --answer`.
 > Tests: `tests/unit/test_ask_agent.py` (the graph, fake model, no database),
 > `tests/security/test_agent_access.py` (real tools and Postgres), and
 > [0015-ask-agent-graph.md](decisions/0015-ask-agent-graph.md).
+
+## Asking over HTTP: `POST /ask` (Phase 4)
+
+Run the API from your own terminal for this, so it picks up the token secret and
+the model settings from the same window. Use port 8001 to stay clear of the
+Docker backend; the database from the Docker stack is still used.
+
+```powershell
+docker compose --env-file .env -f docker/compose.yml up -d db
+$env:TRUSTDESK_JWT_SECRET = "a-long-local-only-secret-at-least-32-bytes"
+uvicorn backend.main:app --port 8001
+```
+
+For real answers, also set the three model variables from the gateway section
+above before starting `uvicorn`. With the default fake model every question is
+declined.
+
+In a second window, set the same secret and ask as a gift officer:
+
+```powershell
+$env:TRUSTDESK_JWT_SECRET = "a-long-local-only-secret-at-least-32-bytes"
+$officer = python -m backend.auth.issue_token --staff-id 4 --role gift_officer | Select-Object -First 1
+$body = @{ question = "Find alumni with last name Smith" } | ConvertTo-Json
+Invoke-RestMethod -Method Post http://localhost:8001/ask -Headers @{ Authorization = "Bearer $officer" } -ContentType "application/json" -Body $body | ConvertTo-Json -Depth 5
+```
+
+The reply has:
+
+- `status`: `answered`, `no_answer`, `refused` or `error`.
+- `route`: `documents`, `data` or `none`.
+- `answer`: the text, with `[T1]` or passage keys as citations.
+- `citations`: the document passages cited, with the exact text.
+- `tool_calls` and `audit_ids`: the lookup behind `[T1]`. Match the id against
+  `GET /audit` as the admin.
+
+Then try a policy question ("How long must FMLA records be kept?"), and ask for
+gifts as a student caller (`--staff-id 9 --role student_caller`): the reply is
+`refused` or declined, with no tool call listed.
+
+Without a token the endpoint answers 401. An empty question, or an extra field
+such as `"role": "admin"`, is 422: the role comes only from the token.
+
+> Tests: `tests/unit/test_ask_api.py`, `tests/security/test_ask_endpoint.py`, and
+> [0016-ask-endpoint.md](decisions/0016-ask-endpoint.md).

@@ -4,7 +4,7 @@
 
 **GitHub Repository:** https://github.com/Yogananda16/TrustDesk
 
-**Status:** Phase 4 in progress – the Ask agent graph is built; the `/ask` endpoint is next.
+**Status:** Phase 4 in progress – the Ask agent is built and served at `POST /ask`.
 
 ---
 
@@ -73,6 +73,7 @@ Each decision note covers the problem, the options, the choice, the cost, and th
 - [0013](docs/decisions/0013-chunks-and-local-embeddings.md): Policy documents cut into citable chunks, free local embeddings, and the role filter enforced inside Postgres
 - [0014](docs/decisions/0014-role-filtered-retrieval-and-abstaining.md): Role-filtered hybrid search, citations that must point at a shown chunk, and an abstain rule scored on the golden set
 - [0015](docs/decisions/0015-ask-agent-graph.md): The Ask agent as a short, fixed graph: one tool call, only the caller's tools shown, every call through the audited tool runner
+- [0016](docs/decisions/0016-ask-endpoint.md): `POST /ask` returns the answer and its evidence, not the agent's internals
 
 ## 6. Development Approach
 

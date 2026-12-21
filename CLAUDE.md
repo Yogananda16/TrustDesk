@@ -7,7 +7,8 @@ work back up; it points at files instead of repeating them.
 
 ## Where to look before doing anything
 
-- **Current phase and status:** README.md, "Build Phases and Status".
+- **Start here:** `docs/STATUS.md` (done, next, open issues, commands).
+- **Phase overview:** README.md, "Build Phases and Status".
 - **Why something is built the way it is:** `docs/decisions/`, one numbered
   note per decision (problem, choice, cost, risk). Read the latest few before
   touching that area.
@@ -21,10 +22,7 @@ work back up; it points at files instead of repeating them.
 - One step at a time. Finish one small, reviewable PR, explain the decisions
   made, and stop for review before starting the next.
 - Small PRs over one large one, even if it means more of them.
-- Match the model/effort to the task (see README, "Development Approach"):
-  light for docs/config/data, heavier for security, the agent, and evals.
-- Before a step, say briefly what you're doing and how. After, report only
-  the decisions made, not a replay of the work. Keep it short.
+- After a step, report only the decisions made, not a replay of the work.
 - Add a decision note in `docs/decisions/` for anything with a real
   trade-off, and a short `docs/learning/` note for a concept worth
   explaining, in the same PR as the feature.
@@ -39,3 +37,16 @@ work back up; it points at files instead of repeating them.
   go through row-level security (`docs/decisions/0010-...`), and the
   assistant only gets the fixed, read-only tools in
   `src/backend/tools_mcp/`.
+
+## Token and model rules
+
+- Before a task, say which model fits and when to run `/model`; never switch
+  it yourself. Sonnet: normal code, docs, tests. Opus: only agent design,
+  security, tricky debugging.
+- Read only the files you need. Don't scan the whole repo; prefer grep and
+  targeted reads over reading large files.
+- Keep replies short. Plan first for anything over a small change.
+- Remind the user to run `/clear` after each merged PR, and `/compact` if a
+  session runs long.
+- After each task, update `docs/STATUS.md` so a fresh session can start from it.
+- Keep this file under about 60 lines.
