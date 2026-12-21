@@ -5,8 +5,8 @@ Access is **deny by default**: a role has only the permissions written down for 
 | Role | Alumni rows | May read | May not read | May change data? |
 |---|---|---|---|---|
 | `student_caller` | all | names, class years, school, contact status; events; public documents | gift amounts, contact details, staff and HR documents | No |
-| `gift_officer` | assigned to them only | contact details, gifts, events, public and staff documents | other officers' alumni, HR documents | No. May propose a merge. |
-| `data_steward` | all | contact details, gifts, events, public and staff documents | HR documents | No. May propose and approve merges. |
+| `gift_officer` | assigned to them only | contact details, gifts, events, public and staff documents | other officers' alumni, HR documents | No. May propose a merge when both records are theirs. |
+| `data_steward` | all | contact details, gifts, events, public and staff documents | HR documents | No. May propose merges, and approve or reject them, never their own. |
 | `admin` | all | all document tiers including HR, staff management, the audit log | **gift amounts** | No. Manages accounts only. |
 
 Two choices worth noting:

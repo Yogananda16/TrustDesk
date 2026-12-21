@@ -8,7 +8,7 @@ from sqlalchemy.exc import IntegrityError
 from backend.db.url import to_sqlalchemy_url
 from tests.integration.conftest import TEST_URL
 
-TABLES = {"staff_users", "alumni", "gifts", "events", "event_attendance"}
+TABLES = {"staff_users", "alumni", "gifts", "events", "event_attendance", "dedupe_proposals"}
 
 
 def test_upgrade_creates_tables_and_downgrade_removes_them(alembic_config):
