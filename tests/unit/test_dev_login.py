@@ -74,3 +74,7 @@ def test_the_alumni_page_is_served():
 
 def test_the_duplicates_page_is_served():
     assert client_for("local").get("/app/duplicates.html").status_code == status.HTTP_200_OK
+
+
+def test_the_audit_page_is_served():
+    assert client_for("local").get("/app/audit.html").status_code == status.HTTP_200_OK
