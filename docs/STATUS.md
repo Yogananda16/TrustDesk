@@ -16,11 +16,14 @@ Last updated: 2026-12-21. Update this after each task.
 
 - Phase 5, matcher: rule-based duplicate matcher in `src/backend/dedupe/`
   (decision 0018). Measure it with `python -m backend.dedupe.measure --seed 42`.
+- Phase 5, proposals table: `dedupe_proposals`, migration 0006, module
+  `backend/dedupe/proposals.py` (decision 0019). After upgrading, run
+  `alembic -c src/backend/db/alembic.ini upgrade head`.
 
 ## Next
 
-**Phase 5, duplicate cleanup with human approval**, remaining PRs: proposals
-table, API, close out. Agreed:
+**Phase 5, duplicate cleanup with human approval**, remaining PRs: API, close
+out. Agreed:
 
 - Approval only records the decision; nothing writes alumni data.
 - A steward cannot approve their own proposal.

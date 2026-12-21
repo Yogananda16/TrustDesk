@@ -8,9 +8,14 @@ Both settings use `SET LOCAL` (via `set_config(..., true)`), so they last for
 one transaction only and cannot leak into the next request on a pooled
 connection.
 
-Writing is a separate door: `as_audit_writer()`. It is the only transaction in
-TrustDesk that commits, and the only table it can touch is `audit_log`, because
-that is the sole table the app role may INSERT into.
+Writing has two separate doors, both of which commit:
+
+- `as_audit_writer()` adds entries to `audit_log`.
+- `as_proposal_writer()` adds duplicate proposals and records decisions on them
+  (`dedupe_proposals`, decision 0019).
+
+Those are the only two tables the app role may write to. Alumni, gifts and the
+rest stay read-only for every role.
 """
 
 from __future__ import annotations
@@ -82,6 +87,17 @@ def as_audit_writer(engine: Engine, principal: Principal) -> Iterator[Connection
     Kept apart from `as_principal` for two reasons. A read-only transaction cannot
     INSERT, and the audit entry has to survive even when the read it describes
     fails and rolls back.
+    """
+    with _scoped_transaction(engine, principal, read_only=False, commit=True) as connection:
+        yield connection
+
+
+@contextmanager
+def as_proposal_writer(engine: Engine, principal: Principal) -> Iterator[Connection]:
+    """A transaction that may add a duplicate proposal or decide one, and commits.
+
+    Row-level security and triggers on `dedupe_proposals` decide what this
+    principal may write; the grants allow nothing else to change.
     """
     with _scoped_transaction(engine, principal, read_only=False, commit=True) as connection:
         yield connection

@@ -125,6 +125,25 @@ The definition of the view prints at the bottom: a `CASE` per contact column
 that returns the value or `NULL`, depending on what the asking role may read.
 This is PR 13's column masking, written out in SQL.
 
+## Duplicate proposals (Phase 5)
+
+The queue of pairs waiting for a data steward, and what happened to each:
+
+```sql
+SELECT id, alumni_id_a, alumni_id_b, score, status, proposed_by, decided_by, decided_at
+FROM dedupe_proposals ORDER BY id;
+```
+
+The audit entries the database wrote for them, in the same transaction:
+
+```sql
+SELECT at, staff_id, role, tool, arguments, outcome
+FROM audit_log WHERE tool LIKE 'dedupe.%' ORDER BY id;
+```
+
+The table starts empty. Proposals are added through the API (decision 0020) or
+`backend.dedupe.proposals.propose`.
+
 ## The policy documents
 
 They are not in the database. They are plain Markdown files, because the
