@@ -1,0 +1,47 @@
+# Production overlay: adds HTTPS in front of the local stack and closes the extra ports.
+#
+# Always used together with docker/compose.yml, from the repo root:
+#   docker compose -f docker/compose.yml -f docker/compose.prod.yml --env-file .env up -d --build
+# Server steps: docs/deploy-aws.md
+#
+# Needs these in .env (besides the ones compose.yml already requires):
+#   SITE_ADDRESS   a hostname pointing at this server, e.g. 203-0-113-10.sslip.io
+
+services:
+  db:
+    restart: unless-stopped
+    # Drop the 127.0.0.1 port mapping from compose.yml: only other containers reach Postgres.
+    ports: !reset []
+
+  backend:
+    restart: unless-stopped
+    # Same here: the backend is reachable only through Caddy.
+    ports: !reset []
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?Set SITE_ADDRESS in .env, e.g. 203-0-113-10.sslip.io}
+    ports:
+      # The only ports published to the internet.
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # Certificates and account keys. Losing this volume means asking for new certificates.
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      # Caddy's admin API listens inside the container only.
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:2019/config/ || exit 1"]
+      interval: 15s
+      timeout: 3s
+      retries: 5
+
+volumes:
+  caddy_data:
+  caddy_config:

@@ -53,7 +53,9 @@ on port 8001, open http://localhost:8001/app/. The Ask page needs a real model
 provider. Checked by hand in a headless browser against a local database;
 there are no automated browser tests.
 
-Left to do: AWS deployment, sending the write-up and email, a real sign-in to
+Deployment files and runbook: `docker/compose.prod.yml`, `docker/Caddyfile`, [deploy-aws.md](deploy-aws.md) (untested on AWS; sign-in on a production server still needs a gated demo mode).
+
+Left to do: AWS deployment run-through, sending the write-up and email, a real sign-in to
 replace the picker, check the Yale colors against yaleidentity.yale.edu (the
 site was unreachable when this was built), a rate limit on `/ask`.
 
