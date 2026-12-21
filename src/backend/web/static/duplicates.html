@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TrustDesk: duplicates</title>
+  <link rel="stylesheet" href="/app/app.css">
+</head>
+<body>
+  <header class="bar"></header>
+  <main>
+    <h1>Duplicate review</h1>
+    <div class="notice">Approving or rejecting records a decision. <strong>No alumni record is merged or edited.</strong> A steward cannot decide a proposal they made themselves.</div>
+    <div id="message" aria-live="polite"></div>
+    <div class="card">
+      <label for="filter">Show</label>
+      <select id="filter">
+        <option value="pending">Pending</option>
+        <option value="approved">Approved</option>
+        <option value="rejected">Rejected</option>
+        <option value="">All</option>
+      </select>
+      <table id="queue" hidden>
+        <thead><tr><th>#</th><th>Records</th><th>Score</th><th>Status</th><th></th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <p id="empty" class="muted" hidden>Nothing in this list.</p>
+    </div>
+    <div id="detail"></div>
+    <form id="propose" class="card">
+      <h3>Propose a pair</h3>
+      <input id="a" type="number" min="1" placeholder="Alumni id" aria-label="First alumni id">
+      <input id="b" type="number" min="1" placeholder="Alumni id" aria-label="Second alumni id">
+      <button type="submit">Propose</button>
+    </form>
+  </main>
+  <script type="module" src="/app/pages.js"></script>
+  <script type="module" src="/app/duplicates.js"></script>
+</body>
+</html>
