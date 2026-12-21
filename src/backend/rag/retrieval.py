@@ -49,8 +49,8 @@ SEARCH = text(
         ORDER BY rank_score DESC
         LIMIT :candidates
     )
-    SELECT c.chunk_key, c.doc_id, c.title, c.heading, c.content, c.source_name, c.source_url,
-           vec.sim AS vector_sim,
+    SELECT c.chunk_key, c.doc_id, c.tier, c.title, c.heading, c.content, c.source_name,
+           c.source_url, vec.sim AS vector_sim,
            coalesce(1.0 / (:rrf_k + vec.rnk), 0) + coalesce(1.0 / (:rrf_k + kw.rnk), 0) AS score
     FROM policy_chunks c
     LEFT JOIN vec ON vec.id = c.id
@@ -76,6 +76,7 @@ class Hit:
     # Share of the question's content words found in this chunk, each word weighted by
     # how rare it is among the chunks this caller can read (rare words count more).
     coverage: float
+    tier: str = ""
 
 
 def keyword_query(question: str) -> str:

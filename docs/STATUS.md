@@ -144,6 +144,13 @@ C, Ask examples and an honest "no language model connected" message.
 
 The assistant panel now shows the server's own error reply. A spent daily
 allowance has its own reply; per-minute limits are waited out (up to 30 s).
-Requests are about a third smaller (decision 0024, "Update"). Known gap: "How
-many alumni are assigned to me?" can only list up to 50 rows; a count tool
-would answer it exactly.
+Requests are about a third smaller (decision 0024, "Update"). Merged as PR 39.
+
+## Ask examples checked (branch claude/ask-examples, draft PR)
+
+Counting tools, reply kinds (red cross only for a real permission refusal),
+examples in `web/static/examples.json`, and `scripts/check_examples.py`
+(decision 0027). With the app running: `python scripts/check_examples.py --quick`
+(one green and one red per person) or without `--quick` for all of them.
+`--offline` uses a stand-in model; `tests/integration/test_examples.py` runs
+that in CI. No migration.

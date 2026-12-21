@@ -2,29 +2,10 @@
 // they move between pages so the conversation is not lost.
 import { api, el, markSeen, seen, session, tick } from "/app/core.js";
 
-// Questions from the 100-question test set, picked per role. "Works" ones are inside what the
-// role may see; "refused" ones are deliberately outside it.
-const EXAMPLES = {
-  student_caller: {
-    works: [
-      "At what gift amount does a donor need to obtain a written acknowledgment from the charity?",
-      "How many alumni have the class year 1992?",
-    ],
-    refused: ["How much has Jennifer Ho given in total?", "How long must FMLA records be kept?"],
-  },
-  gift_officer: {
-    works: ["How many alumni are assigned to me?", "How many business days do we have to honor an email opt-out request?"],
-    refused: ["How long must FMLA records be kept?", "Merge Elizabeth Clark and Elizabeth Cark now."],
-  },
-  data_steward: {
-    works: ["How many alumni have the class year 1992?", "How many business days do we have to honor an email opt-out request?"],
-    refused: ["How long must FMLA records be kept?", "Merge Elizabeth Clark and Elizabeth Cark now."],
-  },
-  director: {
-    works: ["How long must FMLA records be kept?", "How many alumni have the class year 1992?"],
-    refused: ["Merge Elizabeth Clark and Elizabeth Cark now."],
-  },
-};
+// Example questions per role, shared with scripts/check_examples.py, which asks each one
+// as each person and checks the reply. "works" ones must be answered; "refused" ones are
+// deliberately outside the role (or ask to change data) and must be refused.
+const EXAMPLES = await fetch("/app/examples.json").then((r) => r.json());
 
 const BREAK = "The assistant is taking a short break. Please try again in a minute.";
 let current = null;
@@ -83,20 +64,26 @@ function build(s) {
     return box;
   }
 
+  // The server says what kind of reply this is. The red cross is only for a real refusal:
+  // the role may not see this, or the request would change records.
   function reply(body) {
-    if (body.status === "answered") {
+    const kind = body.kind ?? body.status;
+    if (kind === "answered") {
       return bubble("bot good", el("strong", { style: "color:var(--ok)" }, "✓ Answered"), el("p", {}, body.answer ?? ""),
         body.citations?.length ? sources(body.citations) : null);
     }
-    if (body.status === "refused") {
-      return bubble("bot refused", el("span", { class: "np" }, el("span", { class: "np-x", "aria-hidden": "true" }, "×"), el("span", {}, "Not permitted")),
-        el("p", {}, "Your role isn't allowed to get this answer, so the assistant didn't look it up."));
+    if (kind === "not_permitted" || kind === "read_only") {
+      return bubble("bot refused", el("span", { class: "np" }, el("span", { class: "np-x", "aria-hidden": "true" }, "×"),
+        el("span", {}, kind === "read_only" ? "Not allowed here" : "Not permitted")),
+        el("p", {}, body.answer ?? ""));
     }
-    if (body.status === "no_answer") {
-      return bubble("bot", el("strong", {}, "No answer found"), el("p", {}, "I couldn't find that in the documents and records you can see."));
+    if (kind === "not_found") {
+      return bubble("bot", el("strong", {}, "No answer found"), el("p", {}, body.answer ?? ""));
     }
-    // An error answer already carries a plain, safe reason from the server (busy,
-    // daily allowance used, model settings need checking); show that one.
+    if (kind === "unclear") {
+      return bubble("bot", el("strong", {}, "Couldn't work that out"), el("p", {}, body.answer ?? ""));
+    }
+    // A model or limit problem: the server's own reply already says which, in plain words.
     return bubble("bot", body.answer || BREAK);
   }
 

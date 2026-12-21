@@ -65,7 +65,8 @@ def test_a_missing_api_key_is_503_and_does_not_stop_the_app():
 def test_a_declined_question_is_200_and_shows_no_internal_fields():
     body = post(client_for('{"route": "none"}')).json()
     assert body == {
-        "status": "refused",
+        "status": "no_answer",
+        "kind": "unclear",
         "route": "none",
         "answer": DECLINE,
         "citations": [],

@@ -125,6 +125,77 @@ def _get_alumni(connection: Connection, args: AlumniIdArgs) -> list[dict]:
     return _rows(connection, sql, {"alumni_id": args.alumni_id})
 
 
+# ------------------------------------------------------------------ counts
+#
+# "How many ...?" questions. A list tool stops at MAX_ROWS, so counting its rows
+# gives a wrong number for anything larger. These return one row with the real
+# count, and row-level security still decides which rows are counted: a gift
+# officer's counts only ever cover their own portfolio.
+
+
+class CountAlumniArgs(Arguments):
+    class_year: int | None = Field(default=None, ge=1900, le=2100)
+    school: str | None = Field(default=None, max_length=80)
+    assigned_to_me: bool = Field(
+        default=False, description="Only alumni assigned to the person asking."
+    )
+
+
+def _count_alumni(connection: Connection, args: CountAlumniArgs) -> list[dict]:
+    sql = """
+        SELECT count(*) AS alumni_count,
+               count(*) FILTER (WHERE status = 'active') AS active,
+               count(*) FILTER (WHERE status = 'deceased') AS deceased
+        FROM alumni_masked
+        WHERE (CAST(:class_year AS smallint) IS NULL OR class_year = CAST(:class_year AS smallint))
+          AND (CAST(:school AS text) IS NULL OR school ILIKE CAST(:school AS text))
+          AND (NOT CAST(:mine AS boolean) OR assigned_officer_id = td_staff_id())
+    """
+    row = _rows(
+        connection,
+        sql,
+        {"class_year": args.class_year, "school": args.school, "mine": args.assigned_to_me},
+    )[0]
+    return [{**row, **args.model_dump(exclude_none=True)}]
+
+
+class CountDonorsArgs(Arguments):
+    class_year: int | None = Field(default=None, ge=1900, le=2100)
+    assigned_to_me: bool = Field(
+        default=False, description="Only alumni assigned to the person asking."
+    )
+
+
+def _count_donors(connection: Connection, args: CountDonorsArgs) -> list[dict]:
+    sql = """
+        SELECT count(*) FILTER (WHERE g.gift_count > 0) AS donors,
+               count(*) FILTER (WHERE g.gift_count = 0) AS prospects,
+               CAST(coalesce(sum(g.lifetime_cents), 0) AS bigint) AS lifetime_cents,
+               (SELECT count(*) FROM pledges p
+                  JOIN alumni_masked pa ON pa.id = p.alumni_id
+                 WHERE p.status = 'open'
+                   AND (CAST(:class_year AS smallint) IS NULL
+                        OR pa.class_year = CAST(:class_year AS smallint))
+                   AND (NOT CAST(:mine AS boolean) OR pa.assigned_officer_id = td_staff_id())
+               ) AS open_pledges
+        FROM alumni_giving g JOIN alumni_masked a ON a.id = g.alumni_id
+        WHERE (CAST(:class_year AS smallint) IS NULL
+               OR a.class_year = CAST(:class_year AS smallint))
+          AND (NOT CAST(:mine AS boolean) OR a.assigned_officer_id = td_staff_id())
+    """
+    row = _rows(connection, sql, {"class_year": args.class_year, "mine": args.assigned_to_me})[0]
+    return [{**row, **args.model_dump(exclude_none=True)}]
+
+
+class NoArgs(Arguments):
+    pass
+
+
+def _count_pending_duplicates(connection: Connection, args: NoArgs) -> list[dict]:
+    sql = "SELECT count(*) AS pending_duplicates FROM dedupe_proposals WHERE status = 'pending'"
+    return _rows(connection, sql, {})
+
+
 # ------------------------------------------------------------------ gifts
 
 
@@ -227,6 +298,33 @@ TOOLS: dict[str, Tool] = {
             permission=Permission.ALUMNI_READ_BASIC,
             arguments=AlumniIdArgs,
             run=_get_alumni,
+        ),
+        Tool(
+            name="count_alumni",
+            summary=(
+                "How many alumni records, optionally for one class year or school, or only "
+                "those assigned to the person asking. Use for any 'how many alumni' question."
+            ),
+            permission=Permission.ALUMNI_READ_BASIC,
+            arguments=CountAlumniArgs,
+            run=_count_alumni,
+        ),
+        Tool(
+            name="count_donors",
+            summary=(
+                "How many donors and prospects, their lifetime giving, and open pledges, "
+                "optionally for one class year or only the asker's assigned alumni."
+            ),
+            permission=Permission.GIFT_READ,
+            arguments=CountDonorsArgs,
+            run=_count_donors,
+        ),
+        Tool(
+            name="count_pending_duplicates",
+            summary="How many suggested duplicate merges are waiting for a decision.",
+            permission=Permission.DEDUPE_PROPOSE,
+            arguments=NoArgs,
+            run=_count_pending_duplicates,
         ),
         Tool(
             name="list_gifts",

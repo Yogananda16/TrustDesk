@@ -52,6 +52,30 @@ def get_gateway(request: Request) -> Gateway:
     return gateway
 
 
+# What kind of reply this is, so a page can show a real refusal (red cross)
+# differently from "couldn't work that out" or a model problem. Derived from the
+# internal reason, which itself is never sent.
+ERROR_KINDS = {
+    "rate_limited": "busy",
+    "allowance_used": "allowance_used",
+    "model_setup": "model_setup",
+    "budget": "too_big",
+}
+NOT_FOUND_REASONS = {"no_rows", "weak_retrieval", "no_valid_citation"}
+
+
+def reply_kind(answer: AgentAnswer) -> str:
+    """One of: answered, not_permitted, read_only, not_found, unclear, busy,
+    allowance_used, model_setup, too_big, unavailable."""
+    if answer.status == "answered":
+        return "answered"
+    if answer.status == "refused":
+        return "read_only" if answer.reason == "read_only" else "not_permitted"
+    if answer.status == "no_answer":
+        return "not_found" if answer.reason in NOT_FOUND_REASONS else "unclear"
+    return ERROR_KINDS.get(answer.reason, "unavailable")
+
+
 def response_body(answer: AgentAnswer) -> dict:
     """What the caller sees of an agent run.
 
@@ -66,6 +90,7 @@ def response_body(answer: AgentAnswer) -> dict:
     citations: list[Citation] = answer.citations
     return {
         "status": answer.status,
+        "kind": reply_kind(answer),
         "route": answer.route,
         "answer": answer.text,
         "citations": [asdict(c) for c in citations],
