@@ -103,3 +103,10 @@ pytest
 The agent needs a real model provider; the default fake model declines every
 question. Database tests run only when `TRUSTDESK_TEST_DATABASE_URL` is set.
 More in [README.md](../README.md) and [manual-testing.md](manual-testing.md).
+
+## Front end redesign (branch claude/project-thread-49pxpb, no PR yet)
+
+Step A done: left sidebar (pages a role cannot open are greyed with a reason),
+home page with a "Get started" box and four sign-in cards (Can / Can't / Try),
+one test person per role (staff 9, 4, 2, 1). Next: B, an Office policies page;
+C, Ask examples and an honest "no language model connected" message.

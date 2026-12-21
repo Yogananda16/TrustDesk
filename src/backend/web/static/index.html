@@ -3,17 +3,26 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>TrustDesk: sign in</title>
+  <title>TrustDesk</title>
   <link rel="stylesheet" href="/app/app.css">
 </head>
 <body>
   <header class="bar"></header>
   <main>
-    <h1>Sign in</h1>
-    <p>Pick a test person. Each role sees different things, and the server decides what, not this page.</p>
+    <h1>Ask. Only see what your job allows.</h1>
+    <p>Ask about alumni, gifts and policies. All data is synthetic.</p>
+    <section class="start" aria-labelledby="start">
+      <h2 id="start">Get started</h2>
+      <ol>
+        <li>Pick a person below.</li>
+        <li>Ask a question.</li>
+        <li>Switch person and ask again, and compare what you get.</li>
+        <li>Open the Audit log to see what was allowed or refused.</li>
+      </ol>
+    </section>
     <div id="notice"></div>
-    <div id="people" class="people" aria-live="polite"></div>
-    <p class="muted">All data here is synthetic. This picker exists only when the server runs locally.</p>
+    <div id="people" class="cards" aria-live="polite"></div>
+    <p class="muted">The server decides what each person sees, not this page. The person picker exists only when the server runs locally.</p>
   </main>
   <script type="module" src="/app/pages.js"></script>
   <script type="module" src="/app/sign-in.js"></script>
