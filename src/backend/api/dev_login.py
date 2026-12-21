@@ -19,13 +19,13 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 
 # One test person per role, ids from the synthetic staff table
 # (1 admin, 2-3 data stewards, 4-8 gift officers, 9-12 student callers).
-# A second steward is listed because a steward cannot approve their own proposal.
+# One person per role is enough: a gift officer proposes a merge and the steward
+# decides it, so nobody has to approve their own proposal.
 TEST_PEOPLE: list[tuple[int, Role, str]] = [
-    (4, Role.GIFT_OFFICER, "Gift officer (staff 4)"),
-    (2, Role.DATA_STEWARD, "Data steward (staff 2)"),
-    (3, Role.DATA_STEWARD, "Data steward (staff 3)"),
-    (9, Role.STUDENT_CALLER, "Student caller (staff 9)"),
-    (1, Role.ADMIN, "Admin (staff 1)"),
+    (9, Role.STUDENT_CALLER, "Maya Chen"),
+    (4, Role.GIFT_OFFICER, "Daniel Rivera"),
+    (2, Role.DATA_STEWARD, "Priya Nair"),
+    (1, Role.ADMIN, "Samuel Okafor"),
 ]
 
 

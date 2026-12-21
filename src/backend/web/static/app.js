@@ -37,30 +37,53 @@ export function el(tag, attrs = {}, ...children) {
   return node;
 }
 
+// Each page, and what a signed-in person needs to open it. A page the person's
+// role cannot open stays in the list, greyed, with a one-line reason.
 const PAGES = [
-  ["/app/ask.html", "Ask"],
-  ["/app/alumni.html", "Alumni and gifts"],
-  ["/app/duplicates.html", "Duplicates"],
-  ["/app/audit.html", "Audit log"],
+  ["/app/ask.html", "Ask", null, ""],
+  ["/app/alumni.html", "Alumni and gifts", "alumni.read_basic", "Your role cannot read alumni records."],
+  ["/app/duplicates.html", "Duplicates", "dedupe.propose", "Only gift officers and data stewards work on duplicates."],
+  ["/app/audit.html", "Audit log", "audit.read", "Only the administrator can read the audit log."],
 ];
 
-// Fills <header class="bar"> with the title, links and who is signed in.
-// Only pages that exist are linked, so the bar grows as pages are added.
+export const ROLE_TITLE = {
+  student_caller: "Student Caller",
+  gift_officer: "Gift Officer",
+  data_steward: "Data Steward",
+  admin: "Administrator",
+};
+
+// Fills <header class="bar"> (shown as the left sidebar) with the title, the pages,
+// and who is signed in. Only pages that exist are listed, so it grows as pages are added.
 export function renderBar(current) {
   const bar = document.querySelector("header.bar");
   const s = session();
-  bar.replaceChildren(el("span", { class: "brand" }, "TrustDesk"));
+  bar.replaceChildren(el("a", { class: "brand", href: "/app/" }, "TrustDesk"));
   const nav = el("nav");
-  for (const [href, label] of PAGES) {
-    if (!window.TRUSTDESK_PAGES?.includes(href)) continue;
+  const link = (href, label) => {
     const a = el("a", { href }, label);
     if (href === current) a.setAttribute("aria-current", "page");
-    nav.append(a);
+    return a;
+  };
+  nav.append(link("/app/", "Home"));
+  if (s) {
+    for (const [href, label, needs, why] of PAGES) {
+      if (!window.TRUSTDESK_PAGES?.includes(href)) continue;
+      if (!needs || (s.permissions ?? []).includes(needs)) { nav.append(link(href, label)); continue; }
+      const off = el("span", { class: "off", "aria-disabled": "true", title: why }, label);
+      off.append(el("small", {}, why));
+      nav.append(off);
+    }
   }
   bar.append(nav);
   if (s) {
     const out = el("button", { class: "secondary", type: "button" }, "Sign out");
     out.addEventListener("click", signOut);
-    bar.append(el("span", { class: "who" }, `${s.label} · ${s.role}`), out);
+    bar.append(el("div", { class: "who" },
+      el("small", {}, "Signed in as"),
+      el("strong", {}, s.label),
+      el("span", {}, ROLE_TITLE[s.role] ?? s.role),
+      el("a", { href: "/app/" }, "Switch person"),
+      out));
   }
 }

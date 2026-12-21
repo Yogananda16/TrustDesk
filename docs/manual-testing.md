@@ -472,8 +472,8 @@ Each page calls the endpoints described above, so the same rules apply:
 |---|---|---|
 | Alumni and gifts | Student caller searches "Smith" | Contact fields tagged "masked"; gifts "not permitted" |
 | Alumni and gifts | Gift officer searches a class year | Only their own portfolio; "Show gifts" works |
-| Duplicates | Steward 2 proposes a pair, then approves it | 403 shown as given |
-| Duplicates | Steward 3 approves it | "No alumni record was changed" |
+| Duplicates | Daniel (gift officer) proposes alumni 4 and 60 | "Proposal 1 created" (a pair outside his portfolio is a 404) |
+| Duplicates | Priya (data steward) reviews and approves it | "No alumni record was changed" |
 | Audit log | Admin opens it; anyone else | Entries, newest first; 403 for others |
 
 > Why it is built this way: [0021-web-pages-and-dev-sign-in.md](decisions/0021-web-pages-and-dev-sign-in.md).
