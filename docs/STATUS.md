@@ -1,6 +1,6 @@
 # Status
 
-Last updated: 2026-12-20. Update this after each task.
+Last updated: 2026-12-21. Update this after each task.
 
 ## Done
 
@@ -14,10 +14,13 @@ Last updated: 2026-12-20. Update this after each task.
 - Embedder upgrade: local BGE model, migration 0005 (decision 0017). After
   upgrading a database, run `python -m backend.rag.ingest` again.
 
+- Phase 5, matcher: rule-based duplicate matcher in `src/backend/dedupe/`
+  (decision 0018). Measure it with `python -m backend.dedupe.measure --seed 42`.
+
 ## Next
 
-**Phase 5, duplicate cleanup with human approval**, one PR each: matcher,
-proposals table, API, close out. Agreed:
+**Phase 5, duplicate cleanup with human approval**, remaining PRs: proposals
+table, API, close out. Agreed:
 
 - Approval only records the decision; nothing writes alumni data.
 - A steward cannot approve their own proposal.
