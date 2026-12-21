@@ -118,9 +118,12 @@ The app image holds only the app, so the data generator runs in a one-off contai
 ```bash
 td run --rm backend alembic -c src/backend/db/alembic.ini upgrade head
 td run --rm --no-deps -u root -v "$PWD":/work -w /work backend sh -c \
-  "pip install -q 'faker==40.83.0' && python -m data.generators --alumni 300 --seed 7 --load --replace --out /tmp/gen"
+  "pip install -q 'faker==40.83.0' && python -m data.generators --load --replace --out /tmp/gen"
 td run --rm -v "$PWD":/work -w /work backend python -m backend.rag.ingest
+td run --rm -v "$PWD":/work -w /work backend python scripts/seed_demo_duplicates.py
 ```
+
+The generator runs with its defaults (seed 42, 5000 alumni) on purpose: `seed_demo_duplicates.py` uses fixed record ids that only exist in that data. It gives the gift officer five duplicates and suggests three merges, so the review queue has work in it.
 
 The last line loads the policy documents for the Ask page. (`--no-deps` is only on the generator step because the database is already up from step 5; the other two start it if needed.)
 
