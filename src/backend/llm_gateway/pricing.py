@@ -2,9 +2,11 @@
 
 These numbers are for the spend cap and the cost log, not for billing. Check
 them against the provider's pricing page before relying on them, and edit this
-table when prices change. A model that is not listed is charged at
-DEFAULT_PRICE, which is deliberately high: a forgotten entry makes the cap
-trip early instead of letting spend run past it.
+table when prices change. The Claude and Groq rows are unverified estimates;
+the Grok rows were checked on xAI's models page on the date beside them.
+A model that is not listed is charged at DEFAULT_PRICE, which is deliberately
+high: a forgotten entry makes the cap trip early instead of letting spend run
+past it.
 """
 
 PRICE_PER_MILLION: dict[str, tuple[float, float]] = {
@@ -14,6 +16,12 @@ PRICE_PER_MILLION: dict[str, tuple[float, float]] = {
     # Groq's free tier costs nothing; it is rate-limited instead.
     "llama-3.3-70b-versatile": (0.0, 0.0),
     "llama-3.1-8b-instant": (0.0, 0.0),
+    # xAI, checked on docs.x.ai (models page) on 2026-12-21. Prices for prompts
+    # under 200k tokens; a run here is capped far below that.
+    "grok-4.20-0309-non-reasoning": (1.25, 2.50),
+    "grok-4.20-0309-reasoning": (1.25, 2.50),
+    "grok-4.3": (1.25, 2.50),
+    "grok-4.7": (2.0, 6.0),
     "fake-model": (0.0, 0.0),
 }
 

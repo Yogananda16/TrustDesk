@@ -22,6 +22,12 @@ const GUIDE = {
     cannot: "Approve her own suggestion.",
     try: "Approve Daniel's suggestion.",
   },
+  director: {
+    job: "oversees the office",
+    can: "See everything, read-only: all alumni, contact details, gifts, every document, the audit log.",
+    cannot: "Suggest, approve or reject a duplicate. Change any data.",
+    try: "Open Alumni and gifts, then the Audit log.",
+  },
   admin: {
     job: "runs the system",
     can: "Read the audit log and the HR documents.",

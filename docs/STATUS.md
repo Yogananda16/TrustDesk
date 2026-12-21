@@ -80,8 +80,10 @@ close out. Agreed:
 - A proposal whose record changed must be rejected, and the one-per-pair rule
   then blocks proposing it again (decision 0019). A "superseded" status would
   fix this if it matters.
-- `docker/compose.yml` does not pass the token secret or model settings to the
-  backend container, so signed-in requests fail there. Run `uvicorn` locally.
+- xAI marks its chat-completions endpoint as deprecated; the Grok provider
+  uses it today and should move to the Responses API later (decision 0023).
+- The director cannot see the duplicate queue: there is no read-only
+  permission for proposals yet (decision 0022).
 
 The evaluation items are planned for Phase 6.
 
@@ -110,3 +112,16 @@ Step A done: left sidebar (pages a role cannot open are greyed with a reason),
 home page with a "Get started" box and four sign-in cards (Can / Can't / Try),
 one test person per role (staff 9, 4, 2, 1). Next: B, an Office policies page;
 C, Ask examples and an honest "no language model connected" message.
+
+## UI redesign, backend half (branch claude/ui-redesign, no PR yet)
+
+- Director role: Elena Brooks, staff 13, reads everything, writes nothing.
+  Migration 0007, decision 0022. Replaces the administrator in the picker.
+  After pulling: `alembic -c src/backend/db/alembic.ini upgrade head`; reload
+  the synthetic data to add her staff row (optional, sign-in works without it).
+- xAI Grok provider: `TRUSTDESK_LLM_PROVIDER=xai`, key in `XAI_API_KEY` (or
+  `GROK_API_KEY`), decision 0023. Compose now passes model settings and keys.
+- Next on this branch: the front-end steps (one-screen Home, "My view" with
+  masked fields, donor wording, Ask examples, Documents page). One PR at the end.
+- Donor fields not in the data yet: giving level, open pledges, per-channel
+  communication preferences, career, record source. Waiting for a decision.

@@ -19,3 +19,4 @@ Short notes on the tools used in TrustDesk, written as I build. Each note has th
 New notes are added in the same pull request as the feature they explain.
 - [Duplicate matching](duplicate-matching.md)
 - [Human approval: a second person and a stale check](human-approval.md)
+- [Separation of duties](separation-of-duties.md)

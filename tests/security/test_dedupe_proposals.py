@@ -30,6 +30,7 @@ STEWARD = Principal(staff_id=2, role=Role.DATA_STEWARD)
 OTHER_STEWARD = Principal(staff_id=3, role=Role.DATA_STEWARD)
 CALLER = Principal(staff_id=9, role=Role.STUDENT_CALLER)
 ADMIN = Principal(staff_id=1, role=Role.ADMIN)
+DIRECTOR = Principal(staff_id=13, role=Role.DIRECTOR)
 
 
 @pytest.fixture
@@ -179,7 +180,7 @@ def test_an_insert_cannot_arrive_already_approved(fresh, dataset):
     assert row.status == "pending" and row.fingerprint_a != "forged"
 
 
-@pytest.mark.parametrize("principal", [CALLER, ADMIN])
+@pytest.mark.parametrize("principal", [CALLER, ADMIN, DIRECTOR])
 def test_roles_without_dedupe_permission_cannot_propose_or_see(fresh, dataset, principal):
     propose(fresh, STEWARD, dataset.alumni[0]["id"], dataset.alumni[1]["id"])
     with pytest.raises(ProposalDenied):

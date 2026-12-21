@@ -58,7 +58,7 @@ SELECT
 ```
 
 With the default run: about 5,000 alumni, several thousand gifts, a few dozen
-events, and 12 staff.
+events, and 13 staff.
 
 **4. Five alumni**
 

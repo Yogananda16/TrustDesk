@@ -33,7 +33,13 @@ from .retrieval import retrieve
 
 GOLDEN = Path(__file__).parents[3] / "data" / "golden" / "questions.jsonl"
 # One staff id per role, from the generated data.
-STAFF_FOR_ROLE = {"admin": 1, "data_steward": 2, "gift_officer": 4, "student_caller": 9}
+STAFF_FOR_ROLE = {
+    "director": 13,
+    "admin": 1,
+    "data_steward": 2,
+    "gift_officer": 4,
+    "student_caller": 9,
+}
 
 
 def _questions() -> list[dict]:

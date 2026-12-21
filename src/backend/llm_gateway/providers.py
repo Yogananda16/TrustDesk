@@ -75,21 +75,28 @@ class AnthropicProvider:
         return ProviderResult(text, usage["input_tokens"], usage["output_tokens"])
 
 
-class GroqProvider:
-    """Groq speaks the OpenAI chat format, so this also works for similar hosts."""
+class OpenAIChatProvider:
+    """Any host that speaks the OpenAI chat-completions format (Groq, xAI)."""
 
-    name = "groq"
-    URL = "https://api.groq.com/openai/v1/chat/completions"
+    name = "openai-compatible"
+    URL = ""
 
-    def __init__(self, api_key: str, model: str, client: httpx.Client | None = None):
+    def __init__(
+        self,
+        api_key: str,
+        model: str,
+        client: httpx.Client | None = None,
+        url: str | None = None,
+    ):
         self.model = model
         self._key = api_key
         self._client = client or httpx.Client()
+        self._url = url or self.URL
 
     def complete(self, system, messages, max_tokens, timeout_s) -> ProviderResult:
         data = _post(
             self._client,
-            self.URL,
+            self._url,
             {"Authorization": f"Bearer {self._key}"},
             {
                 "model": self.model,
@@ -105,6 +112,22 @@ class GroqProvider:
             usage["prompt_tokens"],
             usage["completion_tokens"],
         )
+
+
+class GroqProvider(OpenAIChatProvider):
+    name = "groq"
+    URL = "https://api.groq.com/openai/v1/chat/completions"
+
+
+class XAIProvider(OpenAIChatProvider):
+    """xAI's Grok models through their chat-completions endpoint (decision 0023).
+
+    The base URL is a setting because xAI has moved hosts before; the default is
+    the one their docs give today.
+    """
+
+    name = "xai"
+    URL = "https://api.grok.com/v1/chat/completions"
 
 
 class FakeProvider:

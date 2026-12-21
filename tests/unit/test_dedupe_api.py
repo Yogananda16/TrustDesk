@@ -40,7 +40,7 @@ def test_every_endpoint_needs_a_token(client, method, path, body):
     assert response.status_code == status.HTTP_401_UNAUTHORIZED
 
 
-@pytest.mark.parametrize("role", [Role.STUDENT_CALLER, Role.ADMIN])
+@pytest.mark.parametrize("role", [Role.STUDENT_CALLER, Role.ADMIN, Role.DIRECTOR])
 def test_roles_outside_duplicate_review_are_403(client, role):
     headers = headers_for(role)
     assert client.get("/dedupe/proposals", headers=headers).status_code == 403

@@ -61,6 +61,14 @@ def test_what_each_role_can_call():
     }
     # The admin's one tool is about accounts, not about alumni money.
     assert {t.name for t in tools_for(Role.ADMIN)} == {"find_alumni", "get_alumni", "list_staff"}
+    # The director reads everything except the account list.
+    assert {t.name for t in tools_for(Role.DIRECTOR)} == {
+        "find_alumni",
+        "get_alumni",
+        "list_gifts",
+        "giving_summary",
+        "list_events",
+    }
 
 
 def test_an_unknown_role_is_offered_nothing():

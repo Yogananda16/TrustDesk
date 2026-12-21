@@ -16,6 +16,7 @@ from .providers import (
     PermanentError,
     Provider,
     TransientError,
+    XAIProvider,
 )
 from .types import LLMResponse, Message
 
@@ -120,6 +121,12 @@ def build_gateway(settings: Settings) -> tuple[Gateway, RunBudget]:
         if key is None:
             raise LLMError("GROQ_API_KEY is not set")
         provider = GroqProvider(key.get_secret_value(), settings.llm_model)
+    elif name == "xai":
+        key = settings.xai_api_key
+        if key is None:
+            raise LLMError("XAI_API_KEY is not set")
+        url = settings.xai_base_url.rstrip("/") + "/chat/completions"
+        provider = XAIProvider(key.get_secret_value(), settings.llm_model, url=url)
     else:
         raise LLMError(f"unknown TRUSTDESK_LLM_PROVIDER: {name!r}")
     gateway = Gateway(
