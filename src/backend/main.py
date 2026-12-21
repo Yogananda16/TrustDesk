@@ -12,6 +12,7 @@ from sqlalchemy import Engine
 
 from backend.api import ask, dedupe, dev_login, health, office, tools, whoami
 from backend.core.config import Settings, get_settings
+from backend.core.rate_limit import RateLimiter
 from backend.db.session import create_db_engine
 
 STATIC_DIR = Path(__file__).parent / "web" / "static"
@@ -40,6 +41,9 @@ def create_app(settings: Settings | None = None, engine: Engine | None = None) -
     if engine is None and settings.database_url:
         engine = create_db_engine(settings.database_url, pool_pre_ping=True)
     app.state.engine = engine
+    # Per visitor address, in memory (decision 0028).
+    app.state.sign_in_limiter = RateLimiter(settings.sign_in_attempts_per_15_min, 15 * 60)
+    app.state.ask_limiter = RateLimiter(settings.ask_per_minute, 60)
     app.include_router(health.router)
     app.include_router(whoami.router)
     app.include_router(tools.router)

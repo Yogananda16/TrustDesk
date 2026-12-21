@@ -40,6 +40,10 @@ input, select, textarea { font: inherit; padding: 0.45rem 0.6rem; border: 1px so
 .pick h2 { font-size: 1.2rem; margin-bottom: 0.1rem; }
 .pick > p { margin: 0 0 0.5rem; color: var(--muted); font-size: 1rem; }
 .chips { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.6rem; }
+.code-form { grid-column: 1 / -1; max-width: 30rem; }
+.code-form label { display: block; margin-bottom: 0.4rem; }
+.code-row { display: flex; gap: 0.5rem; }
+.code-row input { flex: 1; }
 .chip { display: flex; gap: 0.6rem; align-items: flex-start; text-align: left; background: var(--white); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 0.6rem 0.7rem; }
 .chip:hover { background: var(--tint); border-color: var(--blue-2); color: var(--text); }
 .chip strong { display: block; color: var(--blue); }

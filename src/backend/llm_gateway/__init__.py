@@ -1,7 +1,8 @@
 """The one place every model call goes through. See README.md."""
 
-from .budget import BudgetExceeded, RunBudget
+from .budget import BudgetExceeded, DailyCallCap, RunBudget
 from .gateway import (
+    DailyCapReached,
     Gateway,
     LLMError,
     ModelBusy,
@@ -14,6 +15,8 @@ from .types import LLMResponse, Message
 
 __all__ = [
     "BudgetExceeded",
+    "DailyCallCap",
+    "DailyCapReached",
     "FakeProvider",
     "Gateway",
     "LLMError",

@@ -37,6 +37,7 @@ from backend.auth.permissions import Permission
 from backend.auth.tokens import Principal
 from backend.llm_gateway import (
     BudgetExceeded,
+    DailyCapReached,
     Gateway,
     LLMError,
     Message,
@@ -95,6 +96,10 @@ MODEL_SETUP = (
 MODEL_ALLOWANCE = (
     "The assistant has used up its model allowance for now (the free plan's daily "
     "limit). It will work again after the provider resets the limit, usually within a day."
+)
+DAILY_CAP = (
+    "The assistant has answered as many questions as this demo allows for today. "
+    "It will be back tomorrow. Everything else on the site still works."
 )
 MODEL_BUSY = (
     "The assistant is busy right now (the model provider's rate limit). "
@@ -385,6 +390,8 @@ def ask(graph, principal: Principal, question: str, budget: RunBudget) -> AgentA
         return AgentAnswer("none", "error", OVER_BUDGET, reason="budget")
     except ModelSetupError:
         return AgentAnswer("none", "error", MODEL_SETUP, reason="model_setup")
+    except DailyCapReached:
+        return AgentAnswer("none", "error", DAILY_CAP, reason="daily_cap")
     except ModelOutOfAllowance:
         return AgentAnswer("none", "error", MODEL_ALLOWANCE, reason="allowance_used")
     except ModelBusy:

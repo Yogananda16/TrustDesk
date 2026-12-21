@@ -35,8 +35,9 @@ services:
     environment:
       TRUSTDESK_ENVIRONMENT: ${TRUSTDESK_ENVIRONMENT:-local}
       TRUSTDESK_LOG_LEVEL: ${TRUSTDESK_LOG_LEVEL:-INFO}
-      # Signs access tokens. Required: without it nobody can sign in. The pick-a-role
-      # page at /app/ exists only while TRUSTDESK_ENVIRONMENT is local.
+      # Signs access tokens. Required: without it nobody can sign in. The pick-a-person
+      # page at /app/ is open while TRUSTDESK_ENVIRONMENT is local; elsewhere it needs
+      # TRUSTDESK_DEMO_ACCESS_CODE (decision 0028).
       TRUSTDESK_JWT_SECRET: ${TRUSTDESK_JWT_SECRET:?Set TRUSTDESK_JWT_SECRET in .env}
       TRUSTDESK_DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
       # Model gateway. With nothing set, the fake model answers and no key is needed.
@@ -44,6 +45,9 @@ services:
       TRUSTDESK_LLM_PROVIDER: ${TRUSTDESK_LLM_PROVIDER:-fake}
       TRUSTDESK_LLM_MODEL: ${TRUSTDESK_LLM_MODEL:-fake-model}
       TRUSTDESK_LLM_RUN_USD_CAP: ${TRUSTDESK_LLM_RUN_USD_CAP:-0.25}
+      TRUSTDESK_LLM_DAILY_CALL_CAP: ${TRUSTDESK_LLM_DAILY_CALL_CAP:-200}
+      TRUSTDESK_ASK_PER_MINUTE: ${TRUSTDESK_ASK_PER_MINUTE:-6}
+      TRUSTDESK_DEMO_ACCESS_CODE: ${TRUSTDESK_DEMO_ACCESS_CODE:-}
       TRUSTDESK_XAI_BASE_URL: ${TRUSTDESK_XAI_BASE_URL:-https://api.grok.com/v1}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       GROQ_API_KEY: ${GROQ_API_KEY:-}

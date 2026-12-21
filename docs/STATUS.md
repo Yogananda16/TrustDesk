@@ -1,6 +1,6 @@
 # Status
 
-Last updated: 2026-12-21 (front end built overnight). Update this after each task.
+Last updated: 2026-12-21 (demo access code). Update this after each task.
 
 ## Done
 
@@ -53,11 +53,16 @@ on port 8001, open http://localhost:8001/app/. The Ask page needs a real model
 provider. Checked by hand in a headless browser against a local database;
 there are no automated browser tests.
 
-Deployment files and runbook: `docker/compose.prod.yml`, `docker/Caddyfile`, [deploy-aws.md](deploy-aws.md) (untested on AWS; sign-in on a production server still needs a gated demo mode).
+Deployment files and runbook: `docker/compose.prod.yml`, `docker/Caddyfile`, [deploy-aws.md](deploy-aws.md) (untested on AWS).
 
-Left to do: AWS deployment run-through, sending the write-up and email, a real sign-in to
-replace the picker, check the Yale colors against yaleidentity.yale.edu (the
-site was unreachable when this was built), a rate limit on `/ask`.
+Demo access code (decision 0028, branch claude/project-thread-ap45ba): outside
+`local`, visitors type `TRUSTDESK_DEMO_ACCESS_CODE` before picking a person.
+Sign-in tries 10 per 15 min per address, Ask 6 a minute per address, 200 model
+requests a day for the server. No migration.
+
+Left to do: AWS deployment run-through, sending the write-up and email, check the
+Yale colors against yaleidentity.yale.edu (the site was unreachable when this
+was built).
 
 ## Next
 
@@ -78,7 +83,8 @@ close out. Agreed:
 - Abstain thresholds were tuned on the golden set; no held-out set yet. The
   similarity floor has a thin margin (decision 0017).
 - Gateway model prices are estimates.
-- `/ask` and `/dedupe` have no rate limit; the spend cap is per question.
+- `/dedupe` has no rate limit. Rate limits and the daily cap are in memory, so a
+  restart resets them (decision 0028).
 - A proposal whose record changed must be rejected, and the one-per-pair rule
   then blocks proposing it again (decision 0019). A "superseded" status would
   fix this if it matters.

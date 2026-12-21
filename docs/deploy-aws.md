@@ -8,11 +8,11 @@ Written for Amazon Linux 2023, x86, `t3.medium`, in us-east-1.
 the install commands come from the sources linked in each step. If a step fails,
 the error text is the thing to look at first.
 
-**Not in this runbook: sign-in.** The pick-a-role page only works while
-`TRUSTDESK_ENVIRONMENT=local` (decision 0021), and the server runs as
-`production`, so the pages load but nobody can sign in yet. A gated demo mode
-with an access code is a separate step, added by another change. Until it lands,
-this runbook gets you a server that is up, with data loaded and valid HTTPS.
+**Sign-in.** The server runs as `production`, so visitors first type a shared
+access code (`TRUSTDESK_DEMO_ACCESS_CODE`), then pick one of the four people.
+Without a code in `.env`, nobody can sign in. Ask is limited to 6 questions a
+minute per visitor and 200 model requests a day for the whole server
+(decision 0028).
 
 ## The pieces, in one line each
 
@@ -75,6 +75,7 @@ git clone https://github.com/yogananda16/trustdesk.git && cd trustdesk
 cp .env.example .env
 python3 -c "import secrets; print(secrets.token_urlsafe(32))"   # use as JWT secret
 python3 -c "import secrets; print(secrets.token_urlsafe(24))"   # use as DB password
+python3 -c "import secrets; print(secrets.token_urlsafe(9))"    # use as the access code
 nano .env
 ```
 
@@ -89,9 +90,13 @@ POSTGRES_USER=trustdesk
 POSTGRES_PASSWORD=<generated above>
 POSTGRES_DB=trustdesk
 TRUSTDESK_LLM_PROVIDER=groq
-TRUSTDESK_LLM_MODEL=llama-3.3-70b-versatile
+TRUSTDESK_LLM_MODEL=openai/gpt-oss-20b
 GROQ_API_KEY=<your key>
 SITE_ADDRESS=<ip-with-dashes>.sslip.io
+TRUSTDESK_DEMO_ACCESS_CODE=<generated above>
+# Optional, these are the defaults:
+# TRUSTDESK_LLM_DAILY_CALL_CAP=200
+# TRUSTDESK_ASK_PER_MINUTE=6
 ```
 
 `TRUSTDESK_DATABASE_URL` in the file is for your laptop; Compose sets its own inside Docker. Using your own domain later is one change: point its DNS A record at the Elastic IP and set `SITE_ADDRESS=demo.example.com`.
@@ -127,20 +132,27 @@ Allow a minute for the certificate. Security group ports 80 and 443 must be open
 curl -i https://<ip-with-dashes>.sslip.io/health
 ```
 
-Then open `https://<ip-with-dashes>.sslip.io/app/` in a browser. If the certificate is not issued, read `td logs caddy`. Let's Encrypt limits repeated failed attempts, so fix the cause before retrying.
+Then open `https://<ip-with-dashes>.sslip.io/app/` in a browser, type the access
+code, and pick a person. A wrong code shows "That code didn't work". If the certificate is not issued, read `td logs caddy`. Let's Encrypt limits repeated failed attempts, so fix the cause before retrying.
 
-## 8. Update the app
+## 8. Share or change the access code
+
+Send visitors the link and the code separately. To change the code, edit
+`TRUSTDESK_DEMO_ACCESS_CODE` in `.env`, then `td up -d` (people already signed in
+keep their session until it expires). Remove the line to close sign-in entirely.
+
+## 9. Update the app
 
 ```bash
 cd ~/trustdesk && git pull && td up -d --build
 td run --rm backend alembic -c src/backend/db/alembic.ini upgrade head   # only if a change added tables
 ```
 
-## 9. Save money: stop and start
+## 10. Save money: stop and start
 
 Stopping the instance in the EC2 console stops compute charges; disk and the Elastic IP are still billed (an unattached or idle-instance Elastic IP is billed too, [pricing](https://aws.amazon.com/vpc/pricing/)). On start, `restart: unless-stopped` and Docker's boot service bring the containers back, and the Elastic IP keeps the hostname. If it did not: `cd ~/trustdesk && td up -d`.
 
-## 10. Back up the database
+## 11. Back up the database
 
 ```bash
 td exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB"' | gzip > ~/trustdesk-$(date +%F).sql.gz

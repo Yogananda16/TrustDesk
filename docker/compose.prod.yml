@@ -5,7 +5,8 @@
 # Server steps: docs/deploy-aws.md
 #
 # Needs these in .env (besides the ones compose.yml already requires):
-#   SITE_ADDRESS   a hostname pointing at this server, e.g. 203-0-113-10.sslip.io
+#   SITE_ADDRESS                a hostname pointing at this server, e.g. 203-0-113-10.sslip.io
+#   TRUSTDESK_DEMO_ACCESS_CODE  the code you give visitors (10+ characters); without it nobody can sign in
 
 services:
   db:
@@ -17,6 +18,10 @@ services:
     restart: unless-stopped
     # Same here: the backend is reachable only through Caddy.
     ports: !reset []
+    environment:
+      # Only Caddy can reach the backend, so trust its X-Forwarded-For header.
+      # Rate limits then count each visitor, not Caddy as one visitor.
+      FORWARDED_ALLOW_IPS: "*"
 
   caddy:
     image: caddy:2
