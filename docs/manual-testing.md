@@ -461,3 +461,35 @@ Each step is in the audit log: `GET /audit` as the admin, or the SQL in
 
 > Tests: `tests/unit/test_dedupe_api.py`, `tests/security/test_dedupe_api_access.py`,
 > and [0020-duplicate-review-api.md](decisions/0020-duplicate-review-api.md).
+
+## Using the web pages
+
+With the server running locally (`TRUSTDESK_ENVIRONMENT=local`, a signing
+secret, and a database), open http://localhost:8001/app/ and pick a person.
+Each page calls the endpoints described above, so the same rules apply:
+
+| Page | Try this | You should see |
+|---|---|---|
+| Alumni and gifts | Student caller searches "Smith" | Contact fields tagged "masked"; gifts "not permitted" |
+| Alumni and gifts | Gift officer searches a class year | Only their own portfolio; "Show gifts" works |
+| Duplicates | Steward 2 proposes a pair, then approves it | 403 shown as given |
+| Duplicates | Steward 3 approves it | "No alumni record was changed" |
+| Audit log | Admin opens it; anyone else | Entries, newest first; 403 for others |
+
+> Why it is built this way: [0021-web-pages-and-dev-sign-in.md](decisions/0021-web-pages-and-dev-sign-in.md).
+
+### Running the pages from Docker alone
+
+The pages are inside the backend image, and the compose file passes the signing
+secret and `TRUSTDESK_ENVIRONMENT` (default `local`) from `.env` to the backend.
+Set `TRUSTDESK_JWT_SECRET` in `.env` (it is in `.env.example`), then:
+
+```powershell
+docker compose -f docker\compose.yml --env-file .env up -d --build
+```
+
+Open http://localhost:8000/app/ and pick a person. Signing in needs no data.
+The alumni, duplicates and audit pages need the database migrated and loaded
+first, from your own terminal as in the sections above (`alembic ... upgrade head`,
+then `python -m data.generators --load`). Compose refuses to start without the
+secret, so a missing one is an error message, not a broken sign-in.

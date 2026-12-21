@@ -13,6 +13,7 @@ Short notes on the tools used in TrustDesk, written as I build. Each note has th
 - [Retrieval, citations, and saying "I don't know"](retrieval-and-abstaining.md)
 - [Agents and LangGraph](agents-and-langgraph.md)
 - [Working with an AI coding tool: cost and context](cost-and-context.md)
+- [Web pages that hold no secrets](web-pages-and-tokens.md)
 - [Glossary](glossary.md)
 
 New notes are added in the same pull request as the feature they explain.

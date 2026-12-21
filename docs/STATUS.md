@@ -1,6 +1,6 @@
 # Status
 
-Last updated: 2026-12-21. Update this after each task.
+Last updated: 2026-12-21 (front end built overnight). Update this after each task.
 
 ## Done
 
@@ -35,6 +35,27 @@ After merging, Fetch and Pull, then run
 `alembic -c src/backend/db/alembic.ini upgrade head` to add the proposals
 table. Try it with "Reviewing duplicates over HTTP" in
 [manual-testing.md](manual-testing.md).
+
+## Front end (draft PRs, stacked)
+
+Plain HTML/JS in `src/backend/web/static/`, served at `/app` (decision 0021).
+Review in this order, each PR branches from the one before:
+
+1. PR 26, sign-in: pick a test person (local environment only).
+2. PR 27, Ask page: answer, status, source chips, records looked up.
+3. PR 28, alumni and gifts: masked fields tagged, gifts only where permitted.
+4. PR 29, duplicates: queue, side-by-side records, approve/reject,
+   `records_unchanged`.
+5. This PR, audit log page, plus these notes.
+
+Try it: set `TRUSTDESK_ENVIRONMENT=local` and a signing secret, run `uvicorn`
+on port 8001, open http://localhost:8001/app/. The Ask page needs a real model
+provider. Checked by hand in a headless browser against a local database;
+there are no automated browser tests.
+
+Left to do: AWS deployment, sending the write-up and email, a real sign-in to
+replace the picker, check the Yale colors against yaleidentity.yale.edu (the
+site was unreachable when this was built), a rate limit on `/ask`.
 
 ## Next
 
