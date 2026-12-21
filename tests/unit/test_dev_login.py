@@ -66,3 +66,7 @@ def test_the_ask_page_is_served():
     response = client_for("local").get("/app/ask.html")
     assert response.status_code == status.HTTP_200_OK
     assert 'id="question"' in response.text
+
+
+def test_the_alumni_page_is_served():
+    assert client_for("local").get("/app/alumni.html").status_code == status.HTTP_200_OK
