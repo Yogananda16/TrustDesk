@@ -3,7 +3,9 @@
 [![CI](https://github.com/Yogananda16/TrustDesk/actions/workflows/ci.yml/badge.svg)](https://github.com/Yogananda16/TrustDesk/actions/workflows/ci.yml)
 
 **Technologies:** Python, FastAPI, PostgreSQL + pgvector, LangGraph, Docker Compose
+
 **GitHub Repository:** https://github.com/Yogananda16/TrustDesk
+
 **Live demo:** private, invite-only at https://trustdesk.duckdns.org/app/ (access code on request)
 
 > Staff ask questions in plain English and get answers with sources. Each person sees only what their role allows, and the AI never changes a record without a person approving it.
