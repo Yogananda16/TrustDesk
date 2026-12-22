@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/Yogananda16/TrustDesk/actions/workflows/ci.yml/badge.svg)](https://github.com/Yogananda16/TrustDesk/actions/workflows/ci.yml)
 
-**Technologies:** Python, FastAPI, PostgreSQL + pgvector, LangGraph, Docker Compose, GitHub Actions
+**Technologies:** Python, FastAPI, PostgreSQL + pgvector, LangGraph, Docker Compose
 **GitHub Repository:** https://github.com/Yogananda16/TrustDesk
 **Live demo:** private, invite-only at https://trustdesk.duckdns.org/app/ (access code on request)
 
@@ -10,189 +10,143 @@
 
 ![TrustDesk home page](docs/img/home.png)
 
----
+## 1. What It Is and Why I Built It
 
-## 1. Project Overview
+An alumni and advancement office holds sensitive donor data that is messy (the same person appears twice), has strict access rules (a student caller should not see gift amounts), and needs answers people can trust. A general chatbot guesses and ignores permissions. TrustDesk keeps three promises:
 
-An alumni and advancement office holds sensitive donor data. That data is messy (the same person often appears twice), it has strict access rules (a student caller should not see gift amounts), and people need answers they can trust. A general chatbot guesses and ignores permissions.
+- **Each role sees only its own data.** Checked in the API and again inside Postgres.
+- **Every answer cites its source, or says "I don't know".**
+- **The AI never changes data.** A duplicate can only be suggested, and a second person decides.
 
-TrustDesk is my answer to that. It is a small internal tool with three promises:
+All data is **synthetic**.
 
-| Promise | How it is kept |
-|---|---|
-| **Each role sees only its own data** | Rules are checked in the API and again inside Postgres (row-level security), so a bug in one layer does not leak data. |
-| **Every answer shows its source, or says "I don't know"** | Answers cite the policy document or the records they came from. The assistant declines when it has nothing solid. |
-| **The AI never changes data on its own** | There is no write permission anywhere. A duplicate can only be *suggested*, and a second person approves or rejects it. |
+## 2. Who Sees What
 
-All data is **synthetic**. No real alumni, donor or staff information is used.
+Four test people, one per role. A closed field shows a red **Not permitted** mark instead of disappearing.
 
-## 2. Who Uses It and What They See
+| Person | Role | Sees | Does not see |
+|---|---|---|---|
+| **Maya Chen** | Student caller | Names, class years, events, public documents | Gifts, contact details, HR documents |
+| **Daniel Rivera** | Gift officer | His own alumni in full, with gifts | Other officers' alumni, HR documents |
+| **Priya Nair** | Data steward | All alumni and gifts; approves or rejects merges | HR documents; her own suggestions |
+| **Elena Brooks** | Director | Everything, including the audit log | Nothing is closed to her, and she changes nothing |
 
-The demo has four test people, one per role. Pick one on the home page and the whole app changes to match that person's access.
-
-| Person | Role | Can see | Cannot see | Can do |
-|---|---|---|---|---|
-| **Maya Chen** | Student caller | Names, class years, school, status, events, public documents | Gifts, contact details, staff and HR documents | Look people up and ask questions |
-| **Daniel Rivera** | Gift officer | His own alumni in full: gifts, pledges, contact details | Other officers' alumni, HR documents | Suggest duplicate merges (only for his own records) |
-| **Priya Nair** | Data steward | All alumni, gifts, contact details | HR documents | Suggest merges, approve or reject them (never her own) |
-| **Elena Brooks** | Director | Everything, including the audit log | The staff account list | Read only. She cannot suggest or decide merges |
-
-A field a role may not see is not hidden quietly. It shows a red **Not permitted** mark, so the person knows something is closed to them and why.
-
-**Maya's view.** The same alumni list, with gift and location columns closed:
+Full rules: [roles and access](docs/architecture/roles.md).
 
 ![Alumni list as a student caller, with Not permitted marks](docs/img/alumni-list-masked.png)
 
-**Daniel's view.** The same app, but his own donors and gifts are open to him:
-
-![Dashboard as a gift officer](docs/img/dashboard-gift-officer.png)
-
-## 3. How It Works
+## 3. Architecture
 
 ```mermaid
 flowchart LR
-    U[Staff member] --> W[Web app]
-    W --> API[FastAPI service<br/>signed token, permission check]
-    API --> T[Read-only tools<br/>fixed list, audit-logged]
-    API --> A[Ask agent<br/>LangGraph]
-    A --> R[Role-filtered retrieval<br/>policy documents]
-    A --> T
-    A --> M[Model gateway<br/>retries, spend cap]
-    T --> DB[(PostgreSQL + pgvector<br/>row-level security)]
-    R --> DB
-    API --> D[Duplicate review<br/>matcher, proposals, approval]
-    D --> DB
+    PEOPLE["People<br/>student caller, gift officer,<br/>data steward, director"]
+    WEB["Web app"]
+    AUTH["Sign-in and permission check<br/>signed token, deny by default"]
+
+    subgraph API["FastAPI service"]
+        direction TB
+        ASK["Ask agent<br/>LangGraph"]
+        TOOLS["Read-only tools<br/>fixed list"]
+        RAG["Cited policy search<br/>role-filtered"]
+        DEDUPE["Duplicate review<br/>matcher and human approval"]
+        GW["Model gateway<br/>retries, spend cap"]
+        ASK --> TOOLS
+        ASK --> RAG
+        ASK --> GW
+    end
+
+    LLM["Model provider<br/>Groq, xAI or Anthropic"]
+    DB[("PostgreSQL + pgvector<br/>row-level security, column masking,<br/>audit log")]
+
+    PEOPLE --> WEB --> AUTH --> API
+    GW --> LLM
+    TOOLS --> DB
+    RAG --> DB
+    DEDUPE --> DB
+
+    classDef people fill:#eef2f7,stroke:#9aa7b8,color:#1b2a41
+    classDef app fill:#e6eefb,stroke:#00356b,color:#00356b
+    classDef data fill:#e9f6ec,stroke:#2e7d32,color:#1b4d1f
+    classDef ext fill:#fff4e0,stroke:#c77700,color:#5a3600
+    class PEOPLE people
+    class WEB,AUTH,ASK,TOOLS,RAG,DEDUPE,GW app
+    class DB data
+    class LLM ext
 ```
 
-| Layer | What it does | Where to read more |
-|---|---|---|
-| **Roles and tokens** | Deny by default. A signed token says who you are and what role you hold. | [roles.md](docs/architecture/roles.md) |
-| **Row-level security** | Postgres applies the same rules itself and blanks contact details for roles that may not read them. | [decision 0010](docs/decisions/0010-row-level-security-and-masking.md) |
-| **Read-only tools** | The assistant can only call a fixed list of lookups. Every call, allowed or refused, is written to an audit log. | [decision 0011](docs/decisions/0011-read-only-tools-and-audit-log.md) |
-| **Cited RAG** | Policy documents are cut into chunks and searched by meaning and by keyword. The role filter runs *inside the database before ranking*, so text a role may not read never reaches the model. | [rag.md](docs/rag.md) |
-| **Ask agent** | A short, fixed LangGraph graph: route the question, call at most one tool, write an answer with citations, or decline. | [decision 0015](docs/decisions/0015-ask-agent-graph.md) |
-| **Duplicate cleanup** | A rule-based matcher scores pairs of records and gives the reasons. A person approves or rejects. Approval records a decision only. | [decision 0018](docs/decisions/0018-rule-based-duplicate-matcher.md), [0020](docs/decisions/0020-duplicate-review-api.md) |
+Read it left to right: a person signs in, the API checks their role, and every path to the data ends at Postgres, which applies the rules again. Nothing in the diagram can write an alumni record. More: [architecture overview](docs/architecture/overview.md), [how cited answers work](docs/rag.md).
 
-### Duplicate cleanup with a human in the loop
+## 4. Duplicate Cleanup
 
-Priya sees each suggested pair side by side, with the reasons the matcher gave and the differing fields highlighted. A second person must decide, so Daniel's suggestions wait for Priya, and nobody can approve their own.
+A rule-based matcher suggests pairs with reasons. A second person approves or rejects, and approval only records the decision. On my synthetic data it found 250 of 250 planted pairs (precision 1.000 on the data it was tuned on, 0.984 on a second seed; [details](docs/decisions/0018-rule-based-duplicate-matcher.md)).
 
 ![Duplicate suggestions screen](docs/img/duplicates.png)
 
-How well the matcher does on the synthetic data (250 planted duplicate pairs, 50 lookalike pairs that are different people):
+## 5. How I Work
 
-| | Seed 42 (used to tune) | Seed 7 (checked once, afterwards) |
-|---|---|---|
-| Real duplicates found | 250 of 250 | 250 of 250 |
-| Precision | 1.000 | 0.984 |
-| Recall | 1.000 | 1.000 |
-| Lookalikes wrongly proposed | 0 of 50 | 0 of 50 |
+- **Small pull requests**, one at a time, each reviewed before the next.
+- **A decision note for each real trade-off**: [28 notes](docs/decisions/README.md).
+- **Tests and CI**, including security tests that try to break the permissions.
+- **Measured results only.** If it is not measured, the docs say so.
+- **Honest limits**, written down ([see below](#7-limitations)).
 
-A perfect score on the tuning data says little, because my generator makes simple changes. The seed 7 run is the more honest number, and decision 0018 explains the four pairs it got wrong. Run it yourself: `python -m backend.dedupe.measure --seed 42`.
+Concept notes in plain words: [what I learned](docs/learning/README.md).
 
-### Ask
+## 6. Phases, Tech Stack, Deployment
 
-The assistant panel sits beside every page. It suggests one question that works and one that should be refused for the signed-in role. It needs a real model provider to answer (Groq, xAI or Anthropic, set in `.env`). Without one, a built-in stand-in model declines every question, which is what CI uses.
-
-## 4. How I Work
-
-This is the part I care about most. I treat the build as a series of small, reviewable decisions.
-
-| Habit | What it looks like here |
-|---|---|
-| **Plan first, then build in phases** | Eight phases, from repo setup to deployment (table below). Each one ends with something that runs. |
-| **One small pull request at a time** | About 40 pull requests, each reviewed and merged before the next starts. |
-| **Write down the trade-off** | Every real choice has a numbered note covering the problem, the options, my choice, what it costs and the risks. There are 28 in [docs/decisions](docs/decisions/README.md). |
-| **Think about the user first** | For each feature I ask who uses it, what they click and what they should see (allowed, masked, refused) before writing code. |
-| **Test the rules on purpose** | `tests/security/` tries to break the permissions: wrong role, wrong rows, a tool the role should not have. Over 300 test functions run in CI, against a real Postgres. |
-| **Measure, then report** | Numbers like the matcher scores above come from a command you can rerun. If it is not measured, the docs say so. |
-| **Say what is weak** | Each decision note ends with costs and risks, and the Limitations section below is the honest short list. |
-| **Keep cost in view** | One gateway for every model call with a hard spend cap, a daily request limit on the demo, and notes on cost in [docs/learning](docs/learning/cost-and-context.md). |
-
-### Build phases
-
-| Phase | What gets built | Status |
-|---|---|---|
-| 0 | Repo setup: FastAPI, Docker Compose with Postgres + pgvector, CI | ✅ Done |
-| 1 | Schema, synthetic data, policy documents, 100-question golden set | ✅ Done |
-| 2 | Roles, row-level security, read-only tools, audit log | ✅ Done |
-| 3 | Model gateway, local embeddings, role-filtered RAG with citations | ✅ Done |
-| 4 | LangGraph Ask agent and `POST /ask` | ✅ Done |
-| 5 | Duplicate matcher, proposals, human approval | ✅ Done |
-| 6 | Automated evals, chaos tests, CI quality gate | ⬜ Planned |
-| 7 | Web app, deployment and monitoring | 🟡 Web app and private deployment done; monitoring planned |
-
-## 5. Tech Stack
+| Phase | What gets built | Status | Read more |
+|---|---|---|---|
+| 0 | Repo setup, Docker Compose, CI | ✅ | [decision 0004](docs/decisions/0004-minimal-ci.md) |
+| 1 | Schema, synthetic data, golden question set | ✅ | [data](data/README.md) |
+| 2 | Roles, row-level security, read-only tools, audit log | ✅ | [security](docs/security.md) |
+| 3 | Model gateway, local embeddings, cited retrieval | ✅ | [RAG](docs/rag.md) |
+| 4 | LangGraph Ask agent and `POST /ask` | ✅ | [decision 0015](docs/decisions/0015-ask-agent-graph.md) |
+| 5 | Duplicate matcher, proposals, human approval | ✅ | [decision 0018](docs/decisions/0018-rule-based-duplicate-matcher.md) |
+| 6 | Automated evals and a CI quality gate | ⬜ Planned | [evals](evals/README.md) |
+| 7 | Web app and deployment | 🟡 Running, private; monitoring planned | [deploy-aws.md](docs/deploy-aws.md) |
 
 | Area | Technologies |
 |---|---|
 | Backend | Python 3.12, FastAPI, SQLAlchemy, Alembic |
 | Database | PostgreSQL with pgvector, row-level security |
 | AI | LangGraph, a model gateway over Groq, xAI or Anthropic, local BGE embeddings |
-| Front end | Plain HTML and JavaScript, no build step |
+| Front end | Plain HTML and JavaScript |
 | Delivery | Docker Compose, Caddy (HTTPS), GitHub Actions, ruff, pytest |
 
-## 6. Quick Start
+**Deployment:** the demo runs on one AWS EC2 server using Docker Compose. Caddy is the only open door and provides HTTPS, and the database and backend are not reachable from outside. It is served at `trustdesk.duckdns.org` and needs a shared access code. Step-by-step runbook: [deploy-aws.md](docs/deploy-aws.md).
 
-You need Python 3.12 or newer and Docker Desktop. Commands are for Windows PowerShell, run from the repo folder.
+## 7. Limitations
+
+- Shown on synthetic data only, not tried on real advancement data.
+- The Ask agent makes one tool call per question, and its behaviour with a real model is not yet measured.
+- The "I don't know" thresholds were tuned on the same questions they are scored on.
+- The matcher is scored on my own generated data, which is easier than real data.
+- One server, no backups, and rate limits that reset on restart.
+
+Full list: [docs/limitations.md](docs/limitations.md).
+
+## 8. Quick Start
+
+Needs Python 3.12+ and Docker Desktop (Windows PowerShell, from the repo folder).
 
 ```powershell
-copy .env.example .env          # then set a long random TRUSTDESK_JWT_SECRET
+copy .env.example .env          # set a long random TRUSTDESK_JWT_SECRET
 docker compose --env-file .env -f docker/compose.yml up --build -d
 alembic -c src/backend/db/alembic.ini upgrade head
 python -m data.generators --load
-python scripts\seed_demo_duplicates.py
 ```
 
-Open http://localhost:8000/app/ and pick a person. For the Ask panel to answer, also set a model provider in `.env` (see the comments in `.env.example`).
+Open http://localhost:8000/app/ and pick a person. The Ask panel needs a model provider in `.env`. Run `ruff check .` and `pytest` to test. More: [manual testing](docs/manual-testing.md), [inspect the database](docs/inspect-database.md), [current status](docs/STATUS.md).
 
-```powershell
-ruff check .
-ruff format --check .
-pytest
-```
+## 9. Learn More
 
-`pytest` skips database tests unless `TRUSTDESK_TEST_DATABASE_URL` points to a throwaway database. CI always sets it and fails rather than skips.
-
-Guided tours: [trying the permission rules by hand](docs/manual-testing.md), [looking inside the database](docs/inspect-database.md), [deploying to AWS](docs/deploy-aws.md).
-
-## 7. Security and Privacy
-
-- **Synthetic data only.** Nothing here comes from a real person or office.
-- **Deny by default.** A role has only the permissions written for it. Not signed in is `401`, not allowed is `403`.
-- **Two layers of enforcement.** The API checks the permission, and Postgres row-level security checks it again.
-- **No write permission exists.** Approving a duplicate records a decision and changes no alumni row. A record that changed after it was suggested cannot be approved.
-- **Separation of duties.** Nobody decides on their own suggestion, and the director reads everything but decides nothing.
-- **Everything is logged.** Each tool call, allowed or refused, lands in an audit log that only the director can read.
-- **Secrets stay in `.env`.** Nothing sensitive is committed. The public demo needs a shared access code and rate-limits sign-in and Ask.
-
-## 8. Limitations
-
-I would rather say these myself than have them found.
-
-- This shows an approach. It has not been tried on real advancement data.
-- The agent makes **one tool call per question**, so "find a donor, then their gifts" is not possible yet.
-- Choosing the right tool and wording the answer with a real model are **not yet measured**. The automated evals are the next step.
-- Prompt injection has one layer of defence and no adversarial tests.
-- The "I don't know" thresholds were tuned on the same golden set, with no separate held-out set.
-- Matcher scores come from my own generator, so real data will be harder. The weights are hand-set.
-- Rate limits and the daily cap live in memory and reset on restart.
-- The director cannot see the duplicate queue yet, because there is no read-only permission for it.
-- The browser pages have been checked by hand, with no automated browser tests.
-
-## 9. Repository Map
-
-```
-src/backend/   FastAPI service: api, auth, agents, rag, dedupe, tools_mcp, llm_gateway, db, office, web
-data/          synthetic data generators, policy documents, 100-question golden set
-evals/         evaluation plans (the automated gate is next)
-scripts/       helpers: ask from the command line, try a role, seed demo duplicates
-tests/         unit, integration, security
-docker/        Dockerfile, local and production Compose files, Caddy config
-docs/          architecture, decisions, learning notes, manual testing, status
-```
-
-Start with [docs/STATUS.md](docs/STATUS.md) for the current state, [docs/decisions](docs/decisions/README.md) for why things are built this way, and [docs/learning](docs/learning/README.md) for short notes on the concepts behind it.
+| Topic | Where |
+|---|---|
+| How cited answers work | [docs/rag.md](docs/rag.md) |
+| Why it is built this way | [docs/decisions](docs/decisions/README.md) |
+| Security and privacy | [docs/security.md](docs/security.md) |
+| Concepts in plain words | [docs/learning](docs/learning/README.md) |
+| Repository layout | [src/backend/README.md](src/backend/README.md), [docs/README.md](docs/README.md) |
 
 ---
 
