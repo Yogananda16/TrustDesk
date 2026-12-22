@@ -8,7 +8,7 @@
 
 **Live demo:** private, invite-only at https://trustdesk.duckdns.org/app/ (access code on request)
 
-Staff ask questions in plain English and get answers with sources. Each person sees only what their role allows, and the AI never changes a record without a person approving it.
+In short - Staff ask questions in plain English and get answers with sources. Each person sees only what their role allows, and the AI never changes a record without a person approving it.
 
 ![TrustDesk home page](docs/img/home.png)
 
